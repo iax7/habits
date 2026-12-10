@@ -1,0 +1,221 @@
+import confetti from "canvas-confetti";
+import { AnimatePresence, motion } from "motion/react";
+import type { Habit } from "./types";
+
+const DAY_LABELS = ["L", "M", "X", "J", "V", "S", "D"];
+
+type Props = {
+  habit: Habit;
+  days: string[];
+  today: string;
+  onToggle: (habit: Habit) => void;
+};
+
+export function HabitCard({ habit, days, today, onToggle }: Props) {
+  const color = habit.color ?? "#22c55e";
+  const count = habit.checkedDays.length;
+  const progress = Math.min(count / habit.quota, 1);
+  const checkedToday = habit.checkedDays.includes(today);
+
+  return (
+    <motion.li
+      layout
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, scale: 0.96 }}
+      transition={{ type: "spring", stiffness: 400, damping: 30 }}
+      className="relative overflow-hidden rounded-2xl bg-neutral-900/80 p-4 ring-1 ring-white/10 backdrop-blur"
+      style={{ boxShadow: `0 0 0 1px ${color}22, 0 8px 30px -14px ${color}66` }}
+    >
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 transition-opacity duration-500"
+        style={{
+          background: `radial-gradient(140% 140% at 2.5rem 50%, ${color}3d 0%, ${color}14 32%, transparent 68%)`,
+          opacity: checkedToday ? 1 : 0.45,
+        }}
+      />
+
+      <div className="relative flex items-center gap-4">
+        <CheckButton checked={checkedToday} color={color} onToggle={() => onToggle(habit)} />
+
+        <div className="min-w-0 flex-1">
+          <div className="flex items-baseline justify-between gap-2">
+            <h3 className="truncate font-medium">{habit.name}</h3>
+            <div className="flex shrink-0 items-center gap-2 text-xs">
+              <span className="tabular-nums text-neutral-400">
+                {count}/{habit.quota}
+              </span>
+              {habit.streak > 0 && <span className="text-neutral-300">🔥 {habit.streak} sem</span>}
+            </div>
+          </div>
+
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
+            <motion.div
+              className="h-full rounded-full"
+              style={{ backgroundColor: color }}
+              initial={false}
+              animate={{ width: `${progress * 100}%` }}
+              transition={{ type: "spring", stiffness: 200, damping: 25 }}
+            />
+          </div>
+
+          <div className="mt-3 grid max-w-[18rem] grid-cols-7">
+            {days.map((day, i) => {
+              const checked = habit.checkedDays.includes(day);
+              const linkedLeft = checked && i > 0 && habit.checkedDays.includes(days[i - 1]);
+              const linkedRight =
+                checked && i < days.length - 1 && habit.checkedDays.includes(days[i + 1]);
+
+              return (
+                <div key={day} className="flex flex-col items-center gap-1">
+                  <span
+                    className={
+                      day === today
+                        ? "text-[10px] font-semibold text-neutral-200"
+                        : "text-[10px] text-neutral-500"
+                    }
+                  >
+                    {DAY_LABELS[i]}
+                  </span>
+
+                  {checked ? (
+                    <div
+                      title={day}
+                      className={
+                        !linkedLeft && !linkedRight
+                          ? "flex size-6 items-center justify-center rounded-full border-2"
+                          : `flex h-6 w-full items-center justify-center border-y-2 ${
+                              linkedLeft ? "" : "rounded-l-full border-l-2"
+                            } ${linkedRight ? "" : "rounded-r-full border-r-2"}`
+                      }
+                      style={{ borderColor: color, backgroundColor: `${color}1f` }}
+                    >
+                      <motion.svg
+                        initial={{ scale: 0.5, opacity: 0 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        viewBox="0 0 24 24"
+                        className="size-3.5"
+                        fill="none"
+                        stroke={color}
+                        strokeWidth={3}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="M20 6 9 17l-5-5" />
+                      </motion.svg>
+                    </div>
+                  ) : (
+                    <div
+                      title={day}
+                      className={`grid size-6 place-items-center rounded-full border text-[10px] tabular-nums ${
+                        day === today
+                          ? "border-neutral-300/50 font-semibold text-neutral-200"
+                          : "border-white/10 text-neutral-400"
+                      }`}
+                    >
+                      {Number(day.slice(8, 10))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </motion.li>
+  );
+}
+
+function CheckButton({
+  checked,
+  color,
+  onToggle,
+}: {
+  checked: boolean;
+  color: string;
+  onToggle: () => void;
+}) {
+  return (
+    <motion.button
+      type="button"
+      onClick={(e) => {
+        if (!checked) burst(e.currentTarget, color);
+        onToggle();
+      }}
+      aria-pressed={checked}
+      aria-label={checked ? "Desmarcar" : "Marcar"}
+      whileTap={{ scale: 0.85 }}
+      animate={checked ? { scale: [1, 1.18, 1] } : { scale: 1 }}
+      transition={{ duration: 0.35, ease: "easeOut" }}
+      className="relative grid size-12 shrink-0 place-items-center rounded-full border-2"
+      style={{ borderColor: color, backgroundColor: checked ? color : "transparent" }}
+    >
+      <AnimatePresence>
+        {checked && (
+          <motion.svg
+            key="check"
+            initial={{ scale: 0, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            exit={{ scale: 0, opacity: 0 }}
+            viewBox="0 0 24 24"
+            className="size-6"
+            fill="none"
+            stroke="#0a0a0a"
+            strokeWidth={3}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M20 6 9 17l-5-5" />
+          </motion.svg>
+        )}
+      </AnimatePresence>
+      {checked && (
+        <motion.span
+          initial={{ scale: 0.6, opacity: 0.8 }}
+          animate={{ scale: 2.1, opacity: 0 }}
+          transition={{ duration: 0.5 }}
+          className="pointer-events-none absolute inset-0 rounded-full border-2"
+          style={{ borderColor: color }}
+        />
+      )}
+    </motion.button>
+  );
+}
+
+function burst(el: HTMLElement, color: string) {
+  const rect = el.getBoundingClientRect();
+  const x = (rect.left + rect.width / 2) / window.innerWidth;
+  const y = (rect.top + rect.height / 2) / window.innerHeight;
+  const colors = [color, color, "#ffffff", "#fde68a", "#fca5a5"];
+
+  confetti({
+    particleCount: 70,
+    spread: 80,
+    startVelocity: 34,
+    gravity: 0.9,
+    drift: 0.1,
+    scalar: 0.9,
+    ticks: 180,
+    shapes: ["square", "circle"],
+    colors,
+    origin: { x, y },
+    disableForReducedMotion: true,
+  });
+
+  for (const angle of [60, 120]) {
+    confetti({
+      particleCount: 28,
+      spread: 55,
+      angle,
+      startVelocity: 42,
+      gravity: 0.9,
+      scalar: 0.75,
+      ticks: 160,
+      shapes: ["square", "circle"],
+      colors,
+      origin: { x, y },
+      disableForReducedMotion: true,
+    });
+  }
+}

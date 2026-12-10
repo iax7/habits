@@ -1,0 +1,149 @@
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { ConfirmDialog } from "./ConfirmDialog";
+
+const COLORS = ["#22c55e", "#3b82f6", "#a855f7", "#f97316", "#ef4444", "#eab308"];
+
+type NewHabit = { name: string; quota: number; color: string };
+
+export function CreateHabit({ onCreate }: { onCreate: (habit: NewHabit) => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [name, setName] = useState("");
+  const [quota, setQuota] = useState(7);
+  const [color, setColor] = useState(COLORS[0]);
+  const [busy, setBusy] = useState(false);
+  const ref = useRef<HTMLDialogElement>(null);
+
+  const dirty = name.trim() !== "" || quota !== 7 || color !== COLORS[0];
+
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    if (open && !dialog.open) dialog.showModal();
+    else if (!open && dialog.open) dialog.close();
+  }, [open]);
+
+  function reset() {
+    setName("");
+    setQuota(7);
+    setColor(COLORS[0]);
+  }
+
+  function requestClose() {
+    if (dirty) setConfirmDiscard(true);
+    else setOpen(false);
+  }
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    const trimmed = name.trim();
+    if (!trimmed || busy) return;
+    setBusy(true);
+    try {
+      await onCreate({ name: trimmed, quota, color });
+      reset();
+      setOpen(false);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="rounded-full border border-white/15 px-4 py-2 text-sm text-neutral-200 transition hover:bg-white/5"
+      >
+        + Hábito
+      </button>
+
+      <dialog
+        ref={ref}
+        onCancel={(e) => {
+          e.preventDefault();
+          requestClose();
+        }}
+        onClick={(e) => {
+          if (e.target === ref.current) requestClose();
+        }}
+        className="m-auto w-[min(20rem,90vw)] rounded-2xl border-0 bg-neutral-900 p-5 text-neutral-100 shadow-2xl ring-1 ring-white/10"
+      >
+        <form onSubmit={submit}>
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Nombre"
+            maxLength={80}
+            className="w-full rounded-lg bg-white/5 px-3 py-2 text-sm outline-none ring-1 ring-white/10 focus:ring-white/30"
+          />
+
+          <p className="mt-3 mb-1 text-xs text-neutral-400">Días por semana</p>
+          <div className="flex gap-1">
+            {Array.from({ length: 7 }, (_, i) => i + 1).map((n) => (
+              <button
+                type="button"
+                key={n}
+                onClick={() => setQuota(n)}
+                className="grid size-8 place-items-center rounded-lg text-sm"
+                style={{
+                  backgroundColor: quota === n ? color : "rgba(255,255,255,0.06)",
+                  color: quota === n ? "#0a0a0a" : "rgba(255,255,255,0.6)",
+                }}
+              >
+                {n}
+              </button>
+            ))}
+          </div>
+
+          <div className="mt-3 flex gap-2">
+            {COLORS.map((c) => (
+              <button
+                type="button"
+                key={c}
+                onClick={() => setColor(c)}
+                aria-label={c}
+                className="size-6 rounded-full"
+                style={{
+                  backgroundColor: c,
+                  outline: color === c ? `2px solid ${c}` : undefined,
+                  outlineOffset: 2,
+                }}
+              />
+            ))}
+          </div>
+
+          <div className="mt-4 flex gap-2">
+            <button
+              type="button"
+              onClick={requestClose}
+              className="rounded-lg border border-white/15 px-3 py-2 text-sm text-neutral-300 transition hover:border-white/25 hover:bg-white/5"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              disabled={busy || !name.trim()}
+              className="flex-1 rounded-lg bg-white px-3 py-2 text-sm font-medium text-neutral-950 disabled:opacity-40"
+            >
+              Crear
+            </button>
+          </div>
+        </form>
+      </dialog>
+
+      <ConfirmDialog
+        open={confirmDiscard}
+        title="¿Descartar el hábito sin guardar?"
+        confirmLabel="Descartar"
+        cancelLabel="Seguir editando"
+        onCancel={() => setConfirmDiscard(false)}
+        onConfirm={() => {
+          reset();
+          setConfirmDiscard(false);
+          setOpen(false);
+        }}
+      />
+    </>
+  );
+}
