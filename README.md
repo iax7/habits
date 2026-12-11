@@ -2,6 +2,12 @@
 
 Personal habit tracker. Stack in `docs/adr/0001-stack.md`. Requires **Node 26**.
 
+## Screenshots
+
+![Habit list with weekly streaks](docs/img/1-main.png)
+
+![Habit detail with record, heatmap and monthly calendar](docs/img/2-habit.png)
+
 ## Development
 
 ```sh
@@ -24,15 +30,15 @@ npm run db:generate    # generates drizzle/NNNN_*.sql
 
 ## API
 
-| Method | Route                         | What it does                          |
-| ------ | ----------------------------- | ------------------------------------- |
-| GET    | `/api/health`                 | status                                |
-| GET    | `/api/habits`                 | `{ today, days, habits[] }`           |
+| Method | Route                         | What it does                           |
+| ------ | ----------------------------- | -------------------------------------- |
+| GET    | `/api/health`                 | status                                 |
+| GET    | `/api/habits`                 | `{ today, days, habits[] }`            |
 | GET    | `/api/habits/:id`             | detail with history, streak and record |
-| POST   | `/api/habits`                 | create `{ name, quota?, color? }`     |
-| PATCH  | `/api/habits/:id`             | edit `name/quota/color/archived`      |
-| PUT    | `/api/habits/:id/checks/:day` | mark `YYYY-MM-DD` (idempotent)        |
-| DELETE | `/api/habits/:id/checks/:day` | unmark                                |
+| POST   | `/api/habits`                 | create `{ name, quota?, color? }`      |
+| PATCH  | `/api/habits/:id`             | edit `name/quota/color/archived`       |
+| PUT    | `/api/habits/:id/checks/:day` | mark `YYYY-MM-DD` (idempotent)         |
+| DELETE | `/api/habits/:id/checks/:day` | unmark                                 |
 
 ## Build
 
@@ -50,24 +56,26 @@ npm run format    # oxfmt (writes)
 npm run format:check
 ```
 
-## Podman image
+## Docker image
 
 ```sh
-podman build -t habits .
-podman run --rm -p 3000:3000 -v habits-data:/data habits
+docker build -t habits .
+docker run --rm -p 3000:3000 -v habits-data:/data habits
 ```
 
-Build **on the device** (arm64 on casaOS) so the image matches its architecture.
+Build **on the device** (arm64 on the Pi) so the image matches its architecture.
 From x86, with qemu registered:
 
 ```sh
-podman build --platform linux/arm64 -t habits .
+docker build --platform linux/arm64 -t habits .
 ```
 
 The image supports `arm64` and `amd64`; there is no `arm/v7` (32-bit).
 
 Open <http://localhost:3000>. The image uses `TZ=America/Merida` and
 `DATABASE_PATH=/data/habits.db`.
+
+On hosts with Podman, the same commands work with `podman` instead of `docker`.
 
 ## Data (SQLite)
 
@@ -79,7 +87,7 @@ It is a single file. The path is set by `DATABASE_PATH`.
 To find where the volume landed on the host:
 
 ```sh
-podman volume inspect habits-data --format '{{.Mountpoint}}'
+docker volume inspect habits-data --format '{{.Mountpoint}}'
 ```
 
 To view and move it as a normal file, use a **bind mount** instead of a named
@@ -87,7 +95,7 @@ volume:
 
 ```sh
 mkdir -p "$HOME/habits-data"
-podman run --rm -p 3000:3000 -v "$HOME/habits-data:/data" habits
+docker run --rm -p 3000:3000 -v "$HOME/habits-data:/data" habits
 # the database ends up at ~/habits-data/habits.db
 ```
 
