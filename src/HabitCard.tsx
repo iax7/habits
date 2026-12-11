@@ -9,9 +9,10 @@ type Props = {
   days: string[];
   today: string;
   onToggle: (habit: Habit) => void;
+  onOpen: (habit: Habit) => void;
 };
 
-export function HabitCard({ habit, days, today, onToggle }: Props) {
+export function HabitCard({ habit, days, today, onToggle, onOpen }: Props) {
   const color = habit.color ?? "#22c55e";
   const count = habit.checkedDays.length;
   const progress = Math.min(count / habit.quota, 1);
@@ -24,7 +25,17 @@ export function HabitCard({ habit, days, today, onToggle }: Props) {
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.96 }}
       transition={{ type: "spring", stiffness: 400, damping: 30 }}
-      className="relative overflow-hidden rounded-2xl bg-neutral-900/80 p-4 ring-1 ring-white/10 backdrop-blur"
+      role="link"
+      tabIndex={0}
+      onClick={() => onOpen(habit)}
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return;
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onOpen(habit);
+        }
+      }}
+      className="relative cursor-pointer overflow-hidden rounded-2xl bg-neutral-900/80 p-4 ring-1 ring-white/10 backdrop-blur focus-visible:outline-2 focus-visible:outline-white/40"
       style={{ boxShadow: `0 0 0 1px ${color}22, 0 8px 30px -14px ${color}66` }}
     >
       <div
@@ -68,7 +79,27 @@ export function HabitCard({ habit, days, today, onToggle }: Props) {
                 checked && i < days.length - 1 && habit.checkedDays.includes(days[i + 1]);
 
               return (
-                <div key={day} className="flex flex-col items-center gap-1">
+                <div key={day} className="relative flex flex-col items-center gap-1">
+                  {checked && (
+                    <span
+                      aria-hidden
+                      className={`pointer-events-none absolute bottom-0 h-6 ${
+                        linkedLeft && linkedRight
+                          ? "border-y-2"
+                          : linkedLeft
+                            ? "rounded-r-[12px] border-y-2 border-r-2"
+                            : linkedRight
+                              ? "rounded-l-[12px] border-y-2 border-l-2"
+                              : "rounded-[12px] border-2"
+                      }`}
+                      style={{
+                        borderColor: color,
+                        backgroundColor: `${color}1f`,
+                        left: linkedLeft ? 0 : "calc(50% - 0.75rem)",
+                        right: linkedRight ? 0 : "calc(50% - 0.75rem)",
+                      }}
+                    />
+                  )}
                   <span
                     className={
                       day === today
@@ -82,14 +113,7 @@ export function HabitCard({ habit, days, today, onToggle }: Props) {
                   {checked ? (
                     <div
                       title={day}
-                      className={
-                        !linkedLeft && !linkedRight
-                          ? "flex size-6 items-center justify-center rounded-full border-2"
-                          : `flex h-6 w-full items-center justify-center border-y-2 ${
-                              linkedLeft ? "" : "rounded-l-full border-l-2"
-                            } ${linkedRight ? "" : "rounded-r-full border-r-2"}`
-                      }
-                      style={{ borderColor: color, backgroundColor: `${color}1f` }}
+                      className="relative flex size-6 items-center justify-center"
                     >
                       <motion.svg
                         initial={{ scale: 0.5, opacity: 0 }}
@@ -140,6 +164,7 @@ function CheckButton({
     <motion.button
       type="button"
       onClick={(e) => {
+        e.stopPropagation();
         if (!checked) burst(e.currentTarget, color);
         onToggle();
       }}
