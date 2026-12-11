@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { useDialogViewport } from "./useDialogViewport";
 
 export const COLORS = [
   "#22c55e",
@@ -24,6 +25,7 @@ export function CreateHabit({ onCreate }: { onCreate: (habit: NewHabit) => Promi
   const [color, setColor] = useState(COLORS[0]);
   const [busy, setBusy] = useState(false);
   const ref = useRef<HTMLDialogElement>(null);
+  useDialogViewport(ref, open);
 
   const dirty = name.trim() !== "" || quota !== 7 || color !== COLORS[0];
 
@@ -89,7 +91,7 @@ export function CreateHabit({ onCreate }: { onCreate: (habit: NewHabit) => Promi
         onClick={(e) => {
           if (e.target === ref.current) requestClose();
         }}
-        className="m-auto w-[min(22rem,90vw)] rounded-2xl border-0 bg-neutral-900 p-6 text-neutral-100 shadow-2xl ring-1 ring-white/10"
+        className="m-auto max-h-[calc(100dvh-1rem)] w-[min(22rem,90vw)] overflow-y-auto rounded-2xl border-0 bg-neutral-900 p-6 text-neutral-100 shadow-2xl ring-1 ring-white/10"
       >
         <form onSubmit={submit}>
           <input

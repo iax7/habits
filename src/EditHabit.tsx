@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { COLORS } from "./CreateHabit";
 import type { HabitDetail } from "./types";
+import { useDialogViewport } from "./useDialogViewport";
 
 type Values = { name: string; quota: number; color: string };
 
@@ -16,6 +17,7 @@ export function EditHabit({ habit, onSave }: Props) {
   const [color, setColor] = useState(habit.color ?? COLORS[0]);
   const [busy, setBusy] = useState(false);
   const ref = useRef<HTMLDialogElement>(null);
+  useDialogViewport(ref, open);
 
   useEffect(() => {
     const dialog = ref.current;
@@ -75,7 +77,7 @@ export function EditHabit({ habit, onSave }: Props) {
         onClick={(e) => {
           if (e.target === ref.current) setOpen(false);
         }}
-        className="m-auto w-[min(22rem,90vw)] rounded-2xl border-0 bg-neutral-900 p-6 text-neutral-100 shadow-2xl ring-1 ring-white/10"
+        className="m-auto max-h-[calc(100dvh-1rem)] w-[min(22rem,90vw)] overflow-y-auto rounded-2xl border-0 bg-neutral-900 p-6 text-neutral-100 shadow-2xl ring-1 ring-white/10"
       >
         <form onSubmit={submit}>
           <p className="mb-3 text-sm font-medium">Editar hábito</p>
