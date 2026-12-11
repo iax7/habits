@@ -1,0 +1,18 @@
+services:
+  habits:
+    build:
+      context: .
+      args:
+        GIT_COMMIT: ${GIT_COMMIT:-dev}
+    image: habits
+    ports:
+      - "3000:3000"
+    environment:
+      TZ: America/Merida
+      DATABASE_PATH: /data/habits.db
+    volumes:
+      - habits-data:/data
+    restart: unless-stopped
+
+volumes:
+  habits-data:

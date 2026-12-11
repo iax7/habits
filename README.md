@@ -59,15 +59,32 @@ npm run format:check
 ## Docker image
 
 ```sh
-docker build -t habits .
+docker build \
+  --build-arg GIT_COMMIT=$(git rev-parse --short HEAD) \
+  -t habits .
 docker run --rm -p 3000:3000 -v habits-data:/data habits
+```
+
+The commit and build date shown in **Ajustes → Acerca de** are baked at
+build time. In development they come from the local repo. In Docker, without
+`--build-arg GIT_COMMIT` (and with no `.git` in the context) the commit falls
+back to `dev`.
+With compose, export the value before generating the image:
+
+```sh
+export GIT_COMMIT=$(git rev-parse --short HEAD)
+docker compose build
+docker compose up -d
 ```
 
 Build **on the device** (arm64 on the Pi) so the image matches its architecture.
 From x86, with qemu registered:
 
 ```sh
-docker build --platform linux/arm64 -t habits .
+docker build \
+  --platform linux/arm64 \
+  --build-arg GIT_COMMIT=$(git rev-parse --short HEAD) \
+  -t habits .
 ```
 
 The image supports `arm64` and `amd64`; there is no `arm/v7` (32-bit).

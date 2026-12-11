@@ -5,6 +5,7 @@ COPY package.json package-lock.json ./
 # rebuild por defecto y usa el binario de prebuilds/ (x64 o arm64).
 RUN npm ci --ignore-scripts
 COPY . .
+ARG GIT_COMMIT=dev
 RUN npm run build && npm prune --omit=dev
 
 FROM node:26-slim AS runtime

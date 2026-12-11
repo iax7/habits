@@ -280,7 +280,7 @@ export function HabitDetail({ id, onBack, onChanged }: Props) {
   );
 }
 
-function ArrowButton({
+export function ArrowButton({
   onClick,
   label,
   direction = "left",

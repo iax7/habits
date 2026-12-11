@@ -1,9 +1,24 @@
+import { execSync } from "node:child_process";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 
+function git(command: string): string {
+  try {
+    return execSync(command, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  } catch {
+    return "";
+  }
+}
+
+const buildInfo = {
+  commit: process.env.GIT_COMMIT || git("git rev-parse --short HEAD") || "dev",
+  date: new Date().toISOString(),
+};
+
 export default defineConfig({
+  define: { __BUILD_INFO__: JSON.stringify(buildInfo) },
   plugins: [
     react(),
     tailwindcss(),
