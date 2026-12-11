@@ -1,7 +1,18 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ConfirmDialog } from "./ConfirmDialog";
 
-export const COLORS = ["#22c55e", "#3b82f6", "#a855f7", "#f97316", "#ef4444", "#eab308"];
+export const COLORS = [
+  "#22c55e",
+  "#3b82f6",
+  "#a855f7",
+  "#f97316",
+  "#ef4444",
+  "#eab308",
+  "#14b8a6",
+  "#06b6d4",
+  "#ec4899",
+  "#64748b",
+];
 
 type NewHabit = { name: string; quota: number; color: string };
 
@@ -53,9 +64,20 @@ export function CreateHabit({ onCreate }: { onCreate: (habit: NewHabit) => Promi
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="rounded-full border border-white/15 px-4 py-2 text-sm text-neutral-200 transition hover:bg-white/5"
+        className="flex items-center gap-1.5 rounded-full border border-white/15 px-4 py-2 text-sm text-neutral-200 transition hover:bg-white/5"
       >
-        + Hábito
+        <svg
+          viewBox="0 0 24 24"
+          className="size-4"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+        Hábito
       </button>
 
       <dialog
@@ -67,7 +89,7 @@ export function CreateHabit({ onCreate }: { onCreate: (habit: NewHabit) => Promi
         onClick={(e) => {
           if (e.target === ref.current) requestClose();
         }}
-        className="m-auto w-[min(20rem,90vw)] rounded-2xl border-0 bg-neutral-900 p-5 text-neutral-100 shadow-2xl ring-1 ring-white/10"
+        className="m-auto w-[min(22rem,90vw)] rounded-2xl border-0 bg-neutral-900 p-6 text-neutral-100 shadow-2xl ring-1 ring-white/10"
       >
         <form onSubmit={submit}>
           <input
@@ -78,7 +100,7 @@ export function CreateHabit({ onCreate }: { onCreate: (habit: NewHabit) => Promi
             className="w-full rounded-lg bg-white/5 px-3 py-2 text-sm outline-none ring-1 ring-white/10 focus:ring-white/30"
           />
 
-          <p className="mt-3 mb-1 text-xs text-neutral-400">Días por semana</p>
+          <p className="mt-5 mb-2 text-xs text-neutral-400">Días por semana</p>
           <div className="flex gap-1">
             {Array.from({ length: 7 }, (_, i) => i + 1).map((n) => (
               <button
@@ -96,7 +118,8 @@ export function CreateHabit({ onCreate }: { onCreate: (habit: NewHabit) => Promi
             ))}
           </div>
 
-          <div className="mt-3 flex gap-2">
+          <p className="mt-5 mb-2 text-xs text-neutral-400">Color</p>
+          <div className="flex flex-wrap gap-2">
             {COLORS.map((c) => (
               <button
                 type="button"
@@ -113,7 +136,7 @@ export function CreateHabit({ onCreate }: { onCreate: (habit: NewHabit) => Promi
             ))}
           </div>
 
-          <div className="mt-4 flex gap-2">
+          <div className="mt-6 flex gap-2">
             <button
               type="button"
               onClick={requestClose}

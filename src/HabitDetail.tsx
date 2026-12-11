@@ -502,7 +502,7 @@ function Calendar({
         />
       </div>
 
-      <div className="grid grid-cols-7 gap-1 text-center text-[10px] text-neutral-500">
+      <div className="grid grid-cols-7 gap-1 text-center text-xs text-neutral-500">
         {DAY_LABELS.map((label) => (
           <span key={label}>{label}</span>
         ))}
@@ -538,7 +538,7 @@ function Calendar({
               whileTap={allowed ? { scale: 0.88 } : undefined}
               aria-pressed={isChecked}
               aria-label={day}
-              className={`grid aspect-square place-items-center text-xs tabular-nums transition-colors ${radius} ${
+              className={`grid aspect-square place-items-center text-sm tabular-nums transition-colors ${radius} ${
                 isChecked
                   ? "font-semibold text-neutral-950"
                   : allowed

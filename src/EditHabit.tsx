@@ -75,7 +75,7 @@ export function EditHabit({ habit, onSave }: Props) {
         onClick={(e) => {
           if (e.target === ref.current) setOpen(false);
         }}
-        className="m-auto w-[min(20rem,90vw)] rounded-2xl border-0 bg-neutral-900 p-5 text-neutral-100 shadow-2xl ring-1 ring-white/10"
+        className="m-auto w-[min(22rem,90vw)] rounded-2xl border-0 bg-neutral-900 p-6 text-neutral-100 shadow-2xl ring-1 ring-white/10"
       >
         <form onSubmit={submit}>
           <p className="mb-3 text-sm font-medium">Editar hábito</p>
@@ -88,7 +88,7 @@ export function EditHabit({ habit, onSave }: Props) {
             className="w-full rounded-lg bg-white/5 px-3 py-2 text-sm outline-none ring-1 ring-white/10 focus:ring-white/30"
           />
 
-          <p className="mt-3 mb-1 text-xs text-neutral-400">Días por semana</p>
+          <p className="mt-5 mb-2 text-xs text-neutral-400">Días por semana</p>
           <div className="flex gap-1">
             {Array.from({ length: 7 }, (_, i) => i + 1).map((n) => (
               <button
@@ -106,7 +106,8 @@ export function EditHabit({ habit, onSave }: Props) {
             ))}
           </div>
 
-          <div className="mt-3 flex gap-2">
+          <p className="mt-5 mb-2 text-xs text-neutral-400">Color</p>
+          <div className="flex flex-wrap gap-2">
             {COLORS.map((c) => (
               <button
                 type="button"
@@ -123,7 +124,7 @@ export function EditHabit({ habit, onSave }: Props) {
             ))}
           </div>
 
-          <div className="mt-4 flex gap-2">
+          <div className="mt-6 flex gap-2">
             <button
               type="button"
               onClick={() => setOpen(false)}
