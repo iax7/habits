@@ -53,22 +53,24 @@ export function HabitCard({ habit, days, today, onToggle, onOpen }: Props) {
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline justify-between gap-2">
             <h3 className="truncate font-medium">{habit.name}</h3>
-            <div className="flex shrink-0 items-center gap-2 text-xs">
-              <span className="tabular-nums text-neutral-400">
-                {count}/{habit.quota}
-              </span>
-              {habit.streak > 0 && <span className="text-neutral-300">🔥 {habit.streak} sem</span>}
-            </div>
+            {habit.streak > 0 && (
+              <span className="shrink-0 text-xs text-neutral-300">🔥 {habit.streak} sem</span>
+            )}
           </div>
 
-          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
-            <motion.div
-              className="h-full rounded-full"
-              style={{ backgroundColor: color }}
-              initial={false}
-              animate={{ width: `${progress * 100}%` }}
-              transition={{ type: "spring", stiffness: 200, damping: 25 }}
-            />
+          <div className="mt-2 flex items-center gap-2">
+            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
+              <motion.div
+                className="h-full rounded-full"
+                style={{ backgroundColor: color }}
+                initial={false}
+                animate={{ width: `${progress * 100}%` }}
+                transition={{ type: "spring", stiffness: 200, damping: 25 }}
+              />
+            </div>
+            <span className="shrink-0 text-xs tabular-nums text-neutral-400">
+              {count}/{habit.quota}
+            </span>
           </div>
 
           <div className="mt-3 grid max-w-[18rem] grid-cols-7">

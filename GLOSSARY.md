@@ -1,43 +1,49 @@
-# Hábitos
+# Habits
 
-App personal para marcar hábitos y sostener rachas semanales. Un solo usuario.
-Las decisiones de stack están en [`docs/adr/0001-stack.md`](docs/adr/0001-stack.md).
+Personal app to mark habits and keep weekly streaks. Single user. Stack
+decisions are in [`docs/adr/0001-stack.md`](docs/adr/0001-stack.md).
 
 ## Language
 
 **Habit**:
-Actividad que el usuario quiere hacer varias veces por semana. Tiene nombre,
-cuota y color.
+Activity the user wants to do several times a week. It has a name, a quota and
+a color.
 _Avoid_: Goal, task, routine
 
 **Quota**:
-La cantidad de días por semana (1–7) en que un hábito debe marcarse para cumplir
-la meta de esa semana.
+The number of days per week (1–7) a habit must be checked to meet that week's
+goal.
 _Avoid_: Target, frequency, goal
 
 **Check**:
-La marca de que un hábito se hizo en un día concreto. Es binaria —existe o no—
-y hay como máximo una por hábito y día.
+The mark that a habit was done on a specific day. It is binary —it either exists
+or not— and there is at most one per habit and day.
 _Avoid_: Entry, log, completion, tick
 
 **Day**:
-La fecha calendario en la zona horaria del servidor (`America/Merida`), en
-formato `YYYY-MM-DD`. Es la unidad que agrupa checks.
+The calendar date in the server timezone (`America/Merida`), in `YYYY-MM-DD`
+format. It is the unit that groups checks.
 _Avoid_: Timestamp, instant
 
 **Week**:
-La semana calendario de lunes a domingo. Es la ventana contra la que se mide la
-cuota.
+The calendar week from Monday to Sunday. It is the window against which the
+quota is measured.
 _Avoid_: Period, cycle
 
 **Streak**:
-Cantidad de semanas consecutivas cumplidas, contadas hacia atrás desde la semana
-actual. La semana en curso no corta la racha hasta que termina; si al domingo no
-se alcanzó la cuota, se corta. Una semana cumple cuando sus días marcados son
-mayor o igual a la cuota; los días extra no se arrastran.
+The number of consecutive completed weeks, counted backwards from the current
+week. The week in progress does not break the streak until it ends; if the quota
+was not reached by Sunday, it breaks. A week counts when its checked days are
+greater than or equal to the quota; extra days do not carry over.
 _Avoid_: Chain, run, combo
 
+**Record**:
+The highest number of consecutive completed weeks in the habit's entire history.
+It is computed with the current quota, and a week in progress that has already
+met the quota can be the record.
+_Avoid_: Best streak, max streak
+
 **Archived habit**:
-Hábito retirado de la lista activa que conserva sus checks, rachas y
-estadísticas. Reemplaza al borrado.
+A habit removed from the active list that keeps its checks, streaks and
+statistics. It replaces deletion.
 _Avoid_: Deleted, inactive

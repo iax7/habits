@@ -4,9 +4,16 @@ import { createHabit, getHabits, setCheck } from "./api";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { CreateHabit } from "./CreateHabit";
 import { HabitCard } from "./HabitCard";
+import { HabitDetail } from "./HabitDetail";
 import type { Habit } from "./types";
 
+function habitIdFromPath(): number | null {
+  const match = location.pathname.match(/^\/h\/(\d+)$/);
+  return match ? Number(match[1]) : null;
+}
+
 export default function App() {
+  const [habitId, setHabitId] = useState(habitIdFromPath);
   const [state, setState] = useState<{
     today: string;
     days: string[];
@@ -14,6 +21,12 @@ export default function App() {
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pendingUnmark, setPendingUnmark] = useState<Habit | null>(null);
+
+  useEffect(() => {
+    const sync = () => setHabitId(habitIdFromPath());
+    addEventListener("popstate", sync);
+    return () => removeEventListener("popstate", sync);
+  }, []);
 
   const refresh = useCallback(async () => {
     try {
@@ -66,6 +79,24 @@ export default function App() {
     }
   }
 
+  function openHabit(habit: Habit) {
+    history.pushState({ habit: true }, "", `/h/${habit.id}`);
+    setHabitId(habit.id);
+  }
+
+  function closeHabit() {
+    if (history.state?.habit) {
+      history.back();
+    } else {
+      history.replaceState({}, "", "/");
+      setHabitId(null);
+    }
+  }
+
+  if (habitId !== null) {
+    return <HabitDetail id={habitId} onBack={closeHabit} onChanged={refresh} />;
+  }
+
   const total = state?.habits.length ?? 0;
   const done = state
     ? state.habits.filter((habit) => habit.checkedDays.includes(state.today)).length
@@ -116,6 +147,7 @@ export default function App() {
                   days={state.days}
                   today={state.today}
                   onToggle={toggle}
+                  onOpen={openHabit}
                 />
               ))}
             </AnimatePresence>

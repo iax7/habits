@@ -15,3 +15,9 @@ export type HabitsResponse = {
   days: string[];
   habits: Habit[];
 };
+
+export type HabitDetail = Habit & {
+  today: string;
+  createdDay: string;
+  bestStreak: number;
+};

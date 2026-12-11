@@ -1,95 +1,96 @@
-# Hábitos
+# Habits
 
-Habit tracker personal. Stack en `docs/adr/0001-stack.md`. Requiere **Node 26**.
+Personal habit tracker. Stack in `docs/adr/0001-stack.md`. Requires **Node 26**.
 
-## Desarrollo
+## Development
 
 ```sh
 npm install
 npm run dev
 ```
 
-Client en <http://localhost:5173>, API en <http://localhost:3001> (el client
-proxya `/api`).
+Client at <http://localhost:5173>, API at <http://localhost:3001> (the client
+proxies `/api`).
 
-## Base de datos
+## Database
 
-SQLite en `DATABASE_PATH` (default `./data/habits.db`). Las migraciones viven en
-`drizzle/` y se aplican solas al arrancar. Para cambiar el esquema:
+SQLite at `DATABASE_PATH` (default `./data/habits.db`). Migrations live in
+`drizzle/` and are applied automatically on startup. To change the schema:
 
 ```sh
-# editar server/db/schema.ts
-npm run db:generate    # genera drizzle/NNNN_*.sql
+# edit server/db/schema.ts
+npm run db:generate    # generates drizzle/NNNN_*.sql
 ```
 
 ## API
 
-| Método | Ruta                          | Qué hace                           |
-| ------ | ----------------------------- | ---------------------------------- |
-| GET    | `/api/health`                 | estado                             |
-| GET    | `/api/habits`                 | `{ today, days, habits[] }`        |
-| POST   | `/api/habits`                 | crear `{ name, quota?, color? }`   |
-| PATCH  | `/api/habits/:id`             | editar `name/quota/color/archived` |
-| PUT    | `/api/habits/:id/checks/:day` | marcar `YYYY-MM-DD` (idempotente)  |
-| DELETE | `/api/habits/:id/checks/:day` | desmarcar                          |
+| Method | Route                         | What it does                          |
+| ------ | ----------------------------- | ------------------------------------- |
+| GET    | `/api/health`                 | status                                |
+| GET    | `/api/habits`                 | `{ today, days, habits[] }`           |
+| GET    | `/api/habits/:id`             | detail with history, streak and record |
+| POST   | `/api/habits`                 | create `{ name, quota?, color? }`     |
+| PATCH  | `/api/habits/:id`             | edit `name/quota/color/archived`      |
+| PUT    | `/api/habits/:id/checks/:day` | mark `YYYY-MM-DD` (idempotent)        |
+| DELETE | `/api/habits/:id/checks/:day` | unmark                                |
 
 ## Build
 
 ```sh
 npm run build
-npm start        # sirve dist + API en :3000
+npm start        # serves dist + API on :3000
 ```
 
-## Lint y formato (Oxc)
+## Lint and formatting (Oxc)
 
 ```sh
-npm test          # rachas semanales
+npm test          # weekly streaks
 npm run lint      # oxlint
-npm run format    # oxfmt (escribe)
+npm run format    # oxfmt (writes)
 npm run format:check
 ```
 
-## Imagen con Podman
+## Podman image
 
 ```sh
 podman build -t habits .
 podman run --rm -p 3000:3000 -v habits-data:/data habits
 ```
 
-Buildear **en el device** (arm64 en casaOS) para que la imagen coincida con su
-arquitectura. Desde x86, con qemu registrado:
+Build **on the device** (arm64 on casaOS) so the image matches its architecture.
+From x86, with qemu registered:
 
 ```sh
 podman build --platform linux/arm64 -t habits .
 ```
 
-La imagen soporta `arm64` y `amd64`; no hay `arm/v7` (32 bits).
+The image supports `arm64` and `amd64`; there is no `arm/v7` (32-bit).
 
-Abrí <http://localhost:3000>. La imagen usa `TZ=America/Merida` y
+Open <http://localhost:3000>. The image uses `TZ=America/Merida` and
 `DATABASE_PATH=/data/habits.db`.
 
-## Datos (SQLite)
+## Data (SQLite)
 
-Es un solo archivo. La ruta la decide `DATABASE_PATH`.
+It is a single file. The path is set by `DATABASE_PATH`.
 
-- **Desarrollo**: `./data/habits.db` por defecto (relativo al repo).
-- **Contenedor**: `/data/habits.db`, dentro del volumen `habits-data`.
+- **Development**: `./data/habits.db` by default (relative to the repo).
+- **Container**: `/data/habits.db`, inside the `habits-data` volume.
 
-Para saber dónde cayó el volumen en el host:
+To find where the volume landed on the host:
 
 ```sh
 podman volume inspect habits-data --format '{{.Mountpoint}}'
 ```
 
-Para verlo y moverlo como un archivo normal, usá un **bind mount** en vez de un
-volumen con nombre:
+To view and move it as a normal file, use a **bind mount** instead of a named
+volume:
 
 ```sh
 mkdir -p "$HOME/habits-data"
 podman run --rm -p 3000:3000 -v "$HOME/habits-data:/data" habits
-# la base queda en ~/habits-data/habits.db
+# the database ends up at ~/habits-data/habits.db
 ```
 
-Antes de copiar o moverla, pará el contenedor: SQLite en modo WAL tiene además
-`-wal` y `-shm` junto al `.db`. Con el contenedor parado, copiá solo
-`habits.db`. En caliente, usá `sqlite3 habits.db ".backup backup.db"`.
+Before copying or moving it, stop the container: SQLite in WAL mode also has
+`-wal` and `-shm` next to the `.db`. With the container stopped, copy only
+`habits.db`. While hot, use `sqlite3 habits.db ".backup backup.db"`.

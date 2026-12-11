@@ -1,12 +1,12 @@
 const DAY_MS = 86_400_000;
 
-export function todayInTZ(tz: string): string {
+export function dayInTZ(tz: string, date = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: tz,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).format(new Date());
+  }).format(date);
 }
 
 function toUTC(day: string): number {
@@ -18,9 +18,9 @@ export function addDays(day: string, n: number): string {
   return new Date(toUTC(day) + n * DAY_MS).toISOString().slice(0, 10);
 }
 
-/** Lunes de la semana que contiene `day`. */
+/** Monday of the week containing `day`. */
 export function mondayOf(day: string): string {
-  const dow = new Date(toUTC(day)).getUTCDay(); // 0 = domingo
+  const dow = new Date(toUTC(day)).getUTCDay(); // 0 = Sunday
   return addDays(day, -((dow + 6) % 7));
 }
 

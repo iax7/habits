@@ -1,0 +1,894 @@
+import { motion } from "motion/react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  LabelList,
+  PolarAngleAxis,
+  RadialBar,
+  RadialBarChart,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { addDays, mondayOf } from "../shared/date";
+import { getHabit, setCheck, updateHabit } from "./api";
+import { ConfirmDialog } from "./ConfirmDialog";
+import { EditHabit } from "./EditHabit";
+import type { HabitDetail as HabitDetailData } from "./types";
+
+const DAY_LABELS = ["L", "M", "X", "J", "V", "S", "D"];
+const DAY_NAMES = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
+const MONTH_LABELS = [
+  "ene",
+  "feb",
+  "mar",
+  "abr",
+  "may",
+  "jun",
+  "jul",
+  "ago",
+  "sep",
+  "oct",
+  "nov",
+  "dic",
+];
+const AXIS_TICK = { fill: "#a3a3a3", fontSize: 10 };
+const TOOLTIP_STYLE = {
+  background: "#171717",
+  border: "1px solid rgba(255,255,255,0.1)",
+  borderRadius: 8,
+  fontSize: 12,
+};
+
+const PERIODS = [
+  { value: "semana", label: "Semana" },
+  { value: "mes", label: "Mes" },
+  { value: "trimestre", label: "Trimestre" },
+  { value: "cuatrimestre", label: "Cuatrimestre" },
+  { value: "año", label: "Año" },
+] as const;
+
+type Period = (typeof PERIODS)[number]["value"];
+
+type Props = {
+  id: number;
+  onBack: () => void;
+  onChanged: () => void;
+};
+
+export function HabitDetail({ id, onBack, onChanged }: Props) {
+  const [detail, setDetail] = useState<HabitDetailData | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [pendingDay, setPendingDay] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      setDetail(await getHabit(id));
+      setError(null);
+    } catch {
+      setError("No se pudo cargar el hábito.");
+    }
+  }, [id]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  function toggle(day: string) {
+    if (!detail) return;
+    const on = !detail.checkedDays.includes(day);
+    if (on && day < detail.today) {
+      setPendingDay(day);
+      return;
+    }
+    void apply(day, on);
+  }
+
+  async function apply(day: string, on: boolean) {
+    if (!detail) return;
+
+    setDetail({
+      ...detail,
+      checkedDays: on ? [...detail.checkedDays, day] : detail.checkedDays.filter((d) => d !== day),
+    });
+
+    try {
+      await setCheck(detail.id, day, on);
+    } finally {
+      await load();
+      onChanged();
+    }
+  }
+
+  async function saveHabit(values: { name: string; quota: number; color: string }) {
+    await updateHabit(id, values);
+    await load();
+    onChanged();
+  }
+
+  if (!detail) {
+    return (
+      <main className="min-h-dvh bg-neutral-950 text-neutral-100">
+        <div className="mx-auto max-w-xl px-4 py-8">
+          <ArrowButton onClick={onBack} label="Volver" />
+          <p className="mt-6 text-sm text-neutral-400">{error ?? "Cargando…"}</p>
+        </div>
+      </main>
+    );
+  }
+
+  const color = detail.color ?? "#22c55e";
+  const monthPct = monthProgress(detail);
+  const weekly = weeklyCounts(detail);
+  const weekdays = weekdayPattern(detail);
+  const ranked = weekdays.filter((day) => day.count > 0);
+  const hardest = [...ranked].sort((a, b) => a.pct - b.pct || b.total - a.total)[0];
+  const best = [...ranked].sort((a, b) => b.pct - a.pct || b.count - a.count)[0];
+  const thisWeek = weekly[weekly.length - 1].count;
+  return (
+    <main className="min-h-dvh bg-neutral-950 text-neutral-100">
+      <div
+        aria-hidden
+        className="pointer-events-none fixed inset-0"
+        style={{
+          background: `radial-gradient(ellipse at top, ${color}14, transparent 60%)`,
+        }}
+      />
+
+      <div className="relative mx-auto max-w-xl space-y-4 px-4 py-8">
+        <header className="flex items-center gap-3">
+          <ArrowButton onClick={onBack} label="Volver" />
+          <div className="min-w-0">
+            <h1 className="truncate text-2xl font-semibold tracking-tight">{detail.name}</h1>
+            <p className="text-sm text-neutral-400">
+              {detail.quota} días/semana · {detail.checkedDays.length} checks
+            </p>
+          </div>
+          <div className="ml-auto">
+            <EditHabit habit={detail} onSave={saveHabit} />
+          </div>
+        </header>
+
+        <p className="text-sm text-neutral-300">{motivation(detail, thisWeek)}</p>
+
+        <div className="grid grid-cols-3 gap-2">
+          <Stat label="Racha" value={detail.streak} suffix="sem" color={color} />
+          <Stat label="Récord" value={detail.bestStreak} suffix="sem" color={color} />
+          <Stat label="Este mes" value={monthPct} suffix="%" color={color} />
+        </div>
+
+        <Card>
+          <CardTitle>Últimos 6 meses</CardTitle>
+          <Heatmap detail={detail} color={color} />
+        </Card>
+
+        <Card>
+          <CardTitle>Marcar un día</CardTitle>
+          <Calendar detail={detail} color={color} onToggle={toggle} />
+        </Card>
+
+        <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
+          <Card>
+            <CardTitle>Últimas 8 semanas</CardTitle>
+            <ResponsiveContainer width="100%" height={150}>
+              <BarChart data={weekly} margin={{ top: 8, right: 4, left: -24, bottom: 0 }}>
+                <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
+                <XAxis dataKey="label" tick={AXIS_TICK} axisLine={false} tickLine={false} />
+                <YAxis
+                  allowDecimals={false}
+                  tick={AXIS_TICK}
+                  axisLine={false}
+                  tickLine={false}
+                  domain={[0, 7]}
+                  ticks={[...new Set([0, detail.quota, 7])]}
+                />
+                <Tooltip
+                  contentStyle={TOOLTIP_STYLE}
+                  labelStyle={{ color: "#e5e5e5" }}
+                  cursor={{ fill: "rgba(255,255,255,0.04)" }}
+                />
+                <ReferenceLine
+                  y={detail.quota}
+                  stroke={color}
+                  strokeDasharray="4 4"
+                  strokeOpacity={0.6}
+                />
+                <Bar dataKey="count" name="días" fill={color} radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </Card>
+
+          <Card className="flex flex-col items-center justify-center">
+            <CardTitle>Esta semana</CardTitle>
+            <WeekRing count={thisWeek} quota={detail.quota} color={color} />
+          </Card>
+        </div>
+
+        <Card>
+          <CardTitle help="Para cada día de la semana, el % de sus fechas que marcaste desde tu primer check. Si tu cuota es menor a 7, los días de descanso también bajan el número.">
+            Días de la semana
+          </CardTitle>
+          <ResponsiveContainer width="100%" height={120}>
+            <BarChart data={weekdays} margin={{ top: 18, right: 4, left: -24, bottom: 0 }}>
+              <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
+              <XAxis dataKey="label" tick={AXIS_TICK} axisLine={false} tickLine={false} />
+              <YAxis
+                tick={AXIS_TICK}
+                axisLine={false}
+                tickLine={false}
+                domain={[0, 100]}
+                ticks={[0, 50, 100]}
+                tickFormatter={(value) => `${value}%`}
+              />
+              <Tooltip
+                contentStyle={TOOLTIP_STYLE}
+                labelStyle={{ color: "#e5e5e5" }}
+                cursor={{ fill: "rgba(255,255,255,0.04)" }}
+                formatter={(value) => [`${value}%`, "cumplido"]}
+              />
+              <Bar dataKey="pct" fill={color} radius={[4, 4, 0, 0]} minPointSize={2}>
+                <LabelList
+                  dataKey="count"
+                  position="top"
+                  fill="#d4d4d4"
+                  fontSize={10}
+                  fontWeight={500}
+                />
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+
+          {hardest && best && (
+            <div className="mt-3 grid grid-cols-2 gap-2 border-t border-white/5 pt-3">
+              <div>
+                <p className="text-[10px] tracking-wide text-neutral-500 uppercase">
+                  Día que te cuesta más
+                </p>
+                <p className="text-sm text-neutral-100">{hardest.name}</p>
+              </div>
+              <div>
+                <p className="text-[10px] tracking-wide text-neutral-500 uppercase">El mejor día</p>
+                <p className="text-sm text-neutral-100">los {best.name}</p>
+              </div>
+            </div>
+          )}
+        </Card>
+
+        <HistoryCard detail={detail} color={color} />
+      </div>
+
+      <ConfirmDialog
+        open={pendingDay !== null}
+        title={
+          pendingDay
+            ? `¿Marcar el ${longDate(pendingDay)}? Es un día pasado; registrarlo el mismo día es más confiable.`
+            : ""
+        }
+        confirmLabel="Sí, marcar"
+        onCancel={() => setPendingDay(null)}
+        onConfirm={() => {
+          const day = pendingDay;
+          setPendingDay(null);
+          if (day) void apply(day, true);
+        }}
+      />
+    </main>
+  );
+}
+
+function ArrowButton({
+  onClick,
+  label,
+  direction = "left",
+  disabled,
+}: {
+  onClick: () => void;
+  label: string;
+  direction?: "left" | "right";
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      className="grid size-10 shrink-0 place-items-center rounded-full border border-white/15 text-neutral-200 transition hover:bg-white/5 disabled:opacity-30"
+    >
+      <svg
+        viewBox="0 0 24 24"
+        className={`size-5 ${direction === "right" ? "rotate-180" : ""}`}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={2}
+      >
+        <path d="M15 18l-6-6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </button>
+  );
+}
+
+function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return (
+    <section
+      className={`rounded-2xl bg-neutral-900/60 p-4 ring-1 ring-white/10 backdrop-blur ${className}`}
+    >
+      {children}
+    </section>
+  );
+}
+
+function CardTitle({
+  children,
+  help,
+  action,
+}: {
+  children: ReactNode;
+  help?: string;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="mb-3 flex items-start justify-between gap-2">
+      <h2 className="text-sm font-semibold tracking-wide text-neutral-100">{children}</h2>
+      {(help || action) && (
+        <div className="flex items-center gap-2">
+          {help && <HelpTip text={help} />}
+          {action}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function HelpTip({ text }: { text: string }) {
+  return (
+    <span className="group relative inline-flex">
+      <button
+        type="button"
+        aria-label="Explicación de la gráfica"
+        className="grid size-7 shrink-0 place-items-center rounded-full border border-white/15 text-neutral-400 transition hover:bg-white/5 hover:text-neutral-100"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          className="size-4"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2}
+        >
+          <path d="M12 11v6" strokeLinecap="round" />
+          <path d="M12 7h.01" strokeLinecap="round" strokeWidth={2.8} />
+        </svg>
+      </button>
+      <span
+        role="tooltip"
+        className="pointer-events-none absolute top-full right-0 z-10 mt-2 w-60 origin-top-right translate-y-1 scale-95 rounded-xl bg-neutral-800 p-3 text-xs leading-relaxed text-neutral-200 opacity-0 shadow-xl ring-1 ring-white/10 transition duration-200 ease-out group-hover:translate-y-0 group-hover:scale-100 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:scale-100 group-focus-within:opacity-100 motion-reduce:transition-none"
+      >
+        {text}
+      </span>
+    </span>
+  );
+}
+
+function Stat({
+  label,
+  value,
+  suffix,
+  color,
+}: {
+  label: string;
+  value: number;
+  suffix: string;
+  color: string;
+}) {
+  return (
+    <div className="rounded-2xl bg-neutral-900/60 p-3 ring-1 ring-white/10">
+      <p className="text-[10px] uppercase tracking-wide text-neutral-500">{label}</p>
+      <p className="mt-1 text-2xl font-semibold tabular-nums" style={{ color }}>
+        {value}
+        <span className="ml-0.5 text-xs font-normal text-neutral-400">{suffix}</span>
+      </p>
+    </div>
+  );
+}
+
+function Heatmap({ detail, color }: { detail: HabitDetailData; color: string }) {
+  const checked = useMemo(() => new Set(detail.checkedDays), [detail.checkedDays]);
+  const weeks = useMemo(() => {
+    const start = addDays(mondayOf(detail.today), -7 * 25);
+    return Array.from({ length: 26 }, (_, week) =>
+      Array.from({ length: 7 }, (_, day) => addDays(start, week * 7 + day)),
+    );
+  }, [detail.today]);
+
+  // Labels the month on the week that crosses it, like GitHub.
+  const months = useMemo(() => {
+    let previous = "";
+    return weeks.map((week) => {
+      const first = week[0].slice(0, 7);
+      const last = week[6].slice(0, 7);
+      const month = last > first ? last : first;
+      if (month === previous) return "";
+      previous = month;
+      return MONTH_LABELS[Number(month.slice(5, 7)) - 1];
+    });
+  }, [weeks]);
+
+  return (
+    <div className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1">
+      <span aria-hidden />
+      <div className="grid auto-cols-fr grid-flow-col gap-[3px]">
+        {months.map((month, i) => (
+          <span key={i} className="whitespace-nowrap text-[9px] leading-none text-neutral-500">
+            {month}
+          </span>
+        ))}
+      </div>
+
+      <div className="grid grid-rows-7 gap-[3px] text-[9px] leading-none text-neutral-600">
+        {DAY_LABELS.map((label, i) => (
+          <span key={label} className="flex items-center justify-end">
+            {i === 0 || i === 2 || i === 4 ? label : ""}
+          </span>
+        ))}
+      </div>
+
+      <div className="grid auto-cols-fr grid-flow-col grid-rows-7 gap-[3px]">
+        {weeks.flat().map((day) => {
+          const future = day > detail.today;
+          const isChecked = checked.has(day);
+          return (
+            <div
+              key={day}
+              title={future ? undefined : `${day} · ${isChecked ? "hecho" : "sin marcar"}`}
+              className="aspect-square rounded-[2px]"
+              style={{
+                backgroundColor: isChecked
+                  ? color
+                  : future
+                    ? "transparent"
+                    : "rgba(255,255,255,0.06)",
+                boxShadow: isChecked ? `0 0 8px ${color}55` : undefined,
+                outline: day === detail.today ? `1px solid ${color}` : undefined,
+                outlineOffset: -1,
+              }}
+            />
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function Calendar({
+  detail,
+  color,
+  onToggle,
+}: {
+  detail: HabitDetailData;
+  color: string;
+  onToggle: (day: string) => void;
+}) {
+  const [month, setMonth] = useState(detail.today.slice(0, 7));
+  const checked = useMemo(() => new Set(detail.checkedDays), [detail.checkedDays]);
+  const [year, monthNumber] = month.split("-").map(Number);
+  const offset = (new Date(`${month}-01T12:00:00Z`).getUTCDay() + 6) % 7;
+  const daysInMonth = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
+  const label = new Date(`${month}-01T12:00:00Z`).toLocaleDateString("es", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  const monthTotal = useMemo(
+    () => detail.checkedDays.filter((day) => day.startsWith(month)).length,
+    [detail.checkedDays, month],
+  );
+
+  return (
+    <div>
+      <div className="mb-2 flex items-center justify-between">
+        <ArrowButton onClick={() => setMonth(shiftMonth(month, -1))} label="Mes anterior" />
+        <div className="text-center">
+          <p className="text-sm text-neutral-200">{label}</p>
+        </div>
+        <ArrowButton
+          onClick={() => setMonth(shiftMonth(month, 1))}
+          label="Mes siguiente"
+          direction="right"
+          disabled={month >= detail.today.slice(0, 7)}
+        />
+      </div>
+
+      <div className="grid grid-cols-7 gap-1 text-center text-[10px] text-neutral-500">
+        {DAY_LABELS.map((label) => (
+          <span key={label}>{label}</span>
+        ))}
+      </div>
+
+      <div className="mt-1 grid grid-cols-7 gap-1">
+        {Array.from({ length: offset }, (_, i) => (
+          <span key={`blank-${i}`} />
+        ))}
+        {Array.from({ length: daysInMonth }, (_, i) => {
+          const day = `${month}-${String(i + 1).padStart(2, "0")}`;
+          const allowed = day <= detail.today;
+          const isChecked = checked.has(day);
+          const col = (offset + i) % 7;
+          const linkedLeft = isChecked && i > 0 && col > 0 && checked.has(addDays(day, -1));
+          const linkedRight =
+            isChecked && i < daysInMonth - 1 && col < 6 && checked.has(addDays(day, 1));
+          const radius = !isChecked
+            ? "rounded-lg"
+            : linkedLeft
+              ? linkedRight
+                ? "rounded-none"
+                : "rounded-l-none rounded-r-full"
+              : linkedRight
+                ? "rounded-l-full rounded-r-none"
+                : "rounded-full";
+          return (
+            <motion.button
+              key={day}
+              type="button"
+              disabled={!allowed}
+              onClick={() => onToggle(day)}
+              whileTap={allowed ? { scale: 0.88 } : undefined}
+              aria-pressed={isChecked}
+              aria-label={day}
+              className={`grid aspect-square place-items-center text-xs tabular-nums transition-colors ${radius} ${
+                isChecked
+                  ? "font-semibold text-neutral-950"
+                  : allowed
+                    ? "text-neutral-100 hover:bg-white/10"
+                    : "text-neutral-500"
+              } ${day === detail.today && !isChecked ? "ring-1 ring-white/30" : ""}`}
+              style={
+                isChecked
+                  ? {
+                      backgroundColor: color,
+                      // Fills the 4px gap (gap-1) to join consecutive days.
+                      boxShadow: linkedRight ? `4px 0 0 0 ${color}` : undefined,
+                    }
+                  : undefined
+              }
+            >
+              {i + 1}
+            </motion.button>
+          );
+        })}
+      </div>
+
+      <div className="mt-3 border-t border-white/5 pt-3">
+        <p className="text-[10px] tracking-wide text-neutral-500 uppercase">Checks del mes</p>
+        <p className="text-sm tabular-nums text-neutral-100">{monthTotal}</p>
+      </div>
+    </div>
+  );
+}
+
+function WeekRing({ count, quota, color }: { count: number; quota: number; color: string }) {
+  const pct = Math.min(count / quota, 1) * 100;
+
+  return (
+    <div className="relative grid place-items-center">
+      <RadialBarChart
+        width={116}
+        height={116}
+        data={[{ value: pct }]}
+        innerRadius="72%"
+        outerRadius="100%"
+        startAngle={90}
+        endAngle={-270}
+      >
+        <PolarAngleAxis type="number" domain={[0, 100]} tick={false} />
+        <RadialBar
+          dataKey="value"
+          fill={color}
+          background={{ fill: "rgba(255,255,255,0.08)" }}
+          cornerRadius={8}
+          isAnimationActive
+        />
+      </RadialBarChart>
+      <div className="absolute text-center">
+        <p className="text-xl font-semibold tabular-nums">
+          {count}
+          <span className="text-sm font-normal text-neutral-400">/{quota}</span>
+        </p>
+      </div>
+    </div>
+  );
+}
+
+type HistoryPoint = { label: string; count: number };
+
+function HistoryCard({ detail, color }: { detail: HabitDetailData; color: string }) {
+  const [period, setPeriod] = useState<Period>("mes");
+  const data = useMemo(() => historyPoints(detail, period), [detail, period]);
+
+  return (
+    <Card>
+      <CardTitle action={<PeriodSelect period={period} onChange={setPeriod} />}>
+        Historial
+      </CardTitle>
+      <ResponsiveContainer width="100%" height={180}>
+        <BarChart
+          data={data}
+          margin={{ top: 18, right: 4, left: 0, bottom: 0 }}
+          barCategoryGap="35%"
+        >
+          <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
+          <XAxis
+            dataKey="label"
+            tick={HistoryTick}
+            interval={0}
+            axisLine={false}
+            tickLine={false}
+            height={34}
+          />
+          <YAxis hide />
+          <Tooltip
+            contentStyle={TOOLTIP_STYLE}
+            labelStyle={{ color: "#e5e5e5" }}
+            cursor={{ fill: "rgba(255,255,255,0.04)", stroke: "none" }}
+            labelFormatter={(label) => String(label).replace("\n", " ")}
+            formatter={(value) => [value, "checks"]}
+          />
+          <Bar dataKey="count" fill={color} radius={[3, 3, 0, 0]} maxBarSize={40}>
+            <LabelList dataKey="count" position="top" fill="#d4d4d4" fontSize={9} />
+          </Bar>
+        </BarChart>
+      </ResponsiveContainer>
+    </Card>
+  );
+}
+
+function PeriodSelect({
+  period,
+  onChange,
+}: {
+  period: Period;
+  onChange: (period: Period) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const current = PERIODS.find((option) => option.value === period)?.label;
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        className="flex items-center gap-1.5 rounded-lg border border-white/10 px-2 py-1 text-xs text-neutral-300 transition hover:bg-white/5"
+      >
+        {current}
+        <svg
+          viewBox="0 0 24 24"
+          className={`size-3 transition-transform ${open ? "rotate-180" : ""}`}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2}
+        >
+          <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+
+      {open && (
+        <>
+          <button
+            type="button"
+            aria-label="Cerrar menú"
+            onClick={() => setOpen(false)}
+            className="fixed inset-0 z-10 cursor-default"
+          />
+          <div className="absolute right-0 z-20 mt-1 w-32 rounded-lg bg-neutral-800 p-1 shadow-xl ring-1 ring-white/10">
+            {PERIODS.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => {
+                  onChange(option.value);
+                  setOpen(false);
+                }}
+                className={`block w-full rounded-md px-2 py-1.5 text-left text-xs transition ${
+                  option.value === period
+                    ? "bg-white/10 text-neutral-100"
+                    : "text-neutral-400 hover:bg-white/5"
+                }`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function HistoryTick({
+  x,
+  y,
+  payload,
+}: {
+  x?: number | string;
+  y?: number | string;
+  payload?: { value?: number | string };
+}) {
+  const [main, sub] = String(payload?.value ?? "").split("\n");
+
+  return (
+    <g transform={`translate(${x ?? 0},${y ?? 0})`}>
+      <text y={0} dy={12} textAnchor="middle" fill="#a3a3a3" fontSize={10}>
+        {main}
+      </text>
+      {sub && (
+        <text y={0} dy={24} textAnchor="middle" fill="#737373" fontSize={9}>
+          {sub}
+        </text>
+      )}
+    </g>
+  );
+}
+
+function historyPoints(detail: HabitDetailData, period: Period): HistoryPoint[] {
+  const checked = detail.checkedDays;
+
+  if (period === "semana") {
+    const current = mondayOf(detail.today);
+    let previousMonth = "";
+    return Array.from({ length: 12 }, (_, i) => {
+      const start = addDays(current, -7 * (11 - i));
+      const end = addDays(start, 6);
+      const month = start.slice(0, 7);
+      const day = String(Number(start.slice(8, 10)));
+      const label =
+        month === previousMonth ? day : `${day}\n${MONTH_LABELS[Number(start.slice(5, 7)) - 1]}`;
+      previousMonth = month;
+      return { label, count: checked.filter((day) => day >= start && day <= end).length };
+    });
+  }
+
+  if (period === "mes") {
+    const [year, month] = detail.today.split("-").map(Number);
+    return withYears(
+      Array.from({ length: 12 }, (_, i) => {
+        const date = new Date(Date.UTC(year, month - 1 - (11 - i), 1));
+        const key = date.toISOString().slice(0, 7);
+        return {
+          label: MONTH_LABELS[date.getUTCMonth()],
+          year: date.getUTCFullYear(),
+          count: checked.filter((day) => day.startsWith(key)).length,
+        };
+      }),
+    );
+  }
+
+  if (period === "trimestre") {
+    const [year, month] = detail.today.split("-").map(Number);
+    const currentQuarterStart = Math.floor((month - 1) / 3) * 3;
+    return withYears(
+      Array.from({ length: 8 }, (_, i) => {
+        const date = new Date(Date.UTC(year, currentQuarterStart - 3 * (7 - i), 1));
+        const quarterYear = date.getUTCFullYear();
+        const quarter = Math.floor(date.getUTCMonth() / 3) + 1;
+        const start = date.toISOString().slice(0, 10);
+        const end = new Date(Date.UTC(quarterYear, quarter * 3, 0)).toISOString().slice(0, 10);
+        return {
+          label: `T${quarter}`,
+          year: quarterYear,
+          count: checked.filter((day) => day >= start && day <= end).length,
+        };
+      }),
+    );
+  }
+
+  if (period === "cuatrimestre") {
+    const [year, month] = detail.today.split("-").map(Number);
+    const currentStart = Math.floor((month - 1) / 4) * 4;
+    return withYears(
+      Array.from({ length: 6 }, (_, i) => {
+        const date = new Date(Date.UTC(year, currentStart - 4 * (5 - i), 1));
+        const periodYear = date.getUTCFullYear();
+        const index = Math.floor(date.getUTCMonth() / 4);
+        const start = date.toISOString().slice(0, 10);
+        const end = new Date(Date.UTC(periodYear, index * 4 + 4, 0)).toISOString().slice(0, 10);
+        return {
+          label: `C${index + 1}`,
+          year: periodYear,
+          count: checked.filter((day) => day >= start && day <= end).length,
+        };
+      }),
+    );
+  }
+
+  const years = [
+    ...new Set([...checked.map((day) => day.slice(0, 4)), detail.today.slice(0, 4)]),
+  ].sort();
+  return years.map((year) => ({
+    label: year,
+    count: checked.filter((day) => day.startsWith(year)).length,
+  }));
+}
+
+function withYears(points: { label: string; year: number; count: number }[]): HistoryPoint[] {
+  let previous = 0;
+  return points.map(({ label, year, count }) => {
+    const text = year === previous ? label : `${label}\n${year}`;
+    previous = year;
+    return { label: text, count };
+  });
+}
+
+function weeklyCounts(detail: HabitDetailData) {
+  const checked = new Set(detail.checkedDays);
+  const thisMonday = mondayOf(detail.today);
+
+  return Array.from({ length: 8 }, (_, i) => {
+    const start = addDays(thisMonday, -7 * (7 - i));
+    const end = addDays(start, 6);
+    let count = 0;
+    for (let day = start; day <= end; day = addDays(day, 1)) {
+      if (checked.has(day)) count++;
+    }
+    const month = MONTH_LABELS[Number(start.slice(5, 7)) - 1];
+    return { label: `${Number(start.slice(8, 10))} ${month}`, count };
+  });
+}
+
+function weekdayPattern(detail: HabitDetailData) {
+  const checked = new Set(detail.checkedDays);
+  const totals = [0, 0, 0, 0, 0, 0, 0];
+  const done = [0, 0, 0, 0, 0, 0, 0];
+  // The period starts at the first check; if there is none, at creation.
+  const start = detail.checkedDays.length
+    ? detail.checkedDays.reduce((earliest, day) => (day < earliest ? day : earliest))
+    : detail.createdDay;
+
+  for (let day = start; day <= detail.today; day = addDays(day, 1)) {
+    const index = (new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7;
+    totals[index]++;
+    if (checked.has(day)) done[index]++;
+  }
+
+  return DAY_LABELS.map((label, i) => ({
+    label,
+    name: DAY_NAMES[i],
+    count: done[i],
+    total: totals[i],
+    pct: totals[i] ? Math.round((done[i] / totals[i]) * 100) : 0,
+  }));
+}
+
+function monthProgress(detail: HabitDetailData) {
+  const prefix = detail.today.slice(0, 7);
+  const done = detail.checkedDays.filter((day) => day.startsWith(prefix)).length;
+  const elapsed = Number(detail.today.slice(8, 10));
+  return Math.round((done / elapsed) * 100);
+}
+
+function motivation(detail: HabitDetailData, thisWeek: number) {
+  if (detail.bestStreak === 0) {
+    const missing = detail.quota - thisWeek;
+    if (missing <= 0) return "Semana cumplida. A por la siguiente.";
+    return `Te ${missing === 1 ? "falta 1 día" : `faltan ${missing} días`} esta semana para arrancar la racha.`;
+  }
+  if (detail.streak >= detail.bestStreak) return "Estás en tu mejor racha. No la sueltes.";
+  if (detail.streak === 0) return `Tu récord es de ${detail.bestStreak} semanas. A retomarlo.`;
+  const missing = detail.bestStreak - detail.streak;
+  return `Estás a ${missing} ${missing === 1 ? "semana" : "semanas"} de empatar tu récord.`;
+}
+
+function shiftMonth(month: string, delta: number) {
+  const [year, monthNumber] = month.split("-").map(Number);
+  return new Date(Date.UTC(year, monthNumber - 1 + delta, 1)).toISOString().slice(0, 7);
+}
+
+function longDate(day: string) {
+  return new Date(`${day}T12:00:00Z`).toLocaleDateString("es", {
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+  });
+}

@@ -1,13 +1,6 @@
-import { addDays, mondayOf } from "./date.ts";
+import { addDays, mondayOf } from "../shared/date.ts";
 
-/**
- * Semanas consecutivas cumplidas, hacia atrás desde la semana de `today`.
- * La semana en curso no corta la racha hasta que termina; si ya cumplió la
- * cuota, cuenta.
- */
-export function computeStreak(checkDays: string[], quota: number, today: string): number {
-  if (checkDays.length === 0) return 0;
-
+function bucketByWeek(checkDays: string[]) {
   const byWeek = new Map<string, number>();
   let earliest = mondayOf(checkDays[0]);
   for (const day of checkDays) {
@@ -15,7 +8,18 @@ export function computeStreak(checkDays: string[], quota: number, today: string)
     byWeek.set(week, (byWeek.get(week) ?? 0) + 1);
     if (week < earliest) earliest = week;
   }
+  return { byWeek, earliest };
+}
 
+/**
+ * Consecutive completed weeks, counted backwards from the week of `today`.
+ * The week in progress does not break the streak until it ends; if it already
+ * met the quota, it counts.
+ */
+export function computeStreak(checkDays: string[], quota: number, today: string): number {
+  if (checkDays.length === 0) return 0;
+
+  const { byWeek, earliest } = bucketByWeek(checkDays);
   const current = mondayOf(today);
   let week = current;
   let streak = 0;
@@ -31,4 +35,25 @@ export function computeStreak(checkDays: string[], quota: number, today: string)
   }
 
   return streak;
+}
+
+/** Record: the maximum number of consecutive completed weeks in the whole history. */
+export function computeBestStreak(checkDays: string[], quota: number, today: string): number {
+  if (checkDays.length === 0) return 0;
+
+  const { byWeek, earliest } = bucketByWeek(checkDays);
+  const current = mondayOf(today);
+  let best = 0;
+  let run = 0;
+
+  for (let week = earliest; week <= current; week = addDays(week, 7)) {
+    if ((byWeek.get(week) ?? 0) >= quota) {
+      run++;
+      best = Math.max(best, run);
+    } else if (week !== current) {
+      run = 0;
+    }
+  }
+
+  return best;
 }

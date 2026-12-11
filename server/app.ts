@@ -5,10 +5,12 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { db } from "./db";
 import { checks, habits } from "./db/schema";
-import { addDays, mondayOf, todayInTZ, weekDays } from "./date.ts";
-import { computeStreak } from "./streak.ts";
+import { dayInTZ, addDays, mondayOf, weekDays } from "../shared/date.ts";
+import { computeBestStreak, computeStreak } from "./streak.ts";
 
 export const app = new Hono();
+
+const TZ = process.env.TZ ?? "America/Merida";
 
 const daySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "formato YYYY-MM-DD");
 const idParam = z.object({ id: z.coerce.number().int().positive() });
@@ -44,8 +46,7 @@ const findHabit = (id: number) =>
 app.get("/api/health", (c) => c.json({ ok: true }));
 
 app.get("/api/habits", (c) => {
-  const tz = process.env.TZ ?? "America/Merida";
-  const today = todayInTZ(tz);
+  const today = dayInTZ(TZ);
   const weekStart = mondayOf(today);
   const weekEnd = addDays(weekStart, 6);
 
@@ -82,6 +83,29 @@ app.post("/api/habits", zValidator("json", createHabit), (c) => {
   const body = c.req.valid("json");
   const row = db.insert(habits).values(body).returning().get();
   return c.json(row, 201);
+});
+
+app.get("/api/habits/:id", zValidator("param", idParam), (c) => {
+  const { id } = c.req.valid("param");
+  const habit = db.select().from(habits).where(eq(habits.id, id)).get();
+  if (!habit) return c.json({ error: "no encontrado" }, 404);
+
+  const today = dayInTZ(TZ);
+  const checkedDays = db
+    .select({ day: checks.day })
+    .from(checks)
+    .where(eq(checks.habitId, id))
+    .all()
+    .map((chk) => chk.day);
+
+  return c.json({
+    ...habit,
+    today,
+    createdDay: dayInTZ(TZ, habit.createdAt),
+    checkedDays,
+    streak: computeStreak(checkedDays, habit.quota, today),
+    bestStreak: computeBestStreak(checkedDays, habit.quota, today),
+  });
 });
 
 app.patch("/api/habits/:id", zValidator("param", idParam), zValidator("json", patchHabit), (c) => {
