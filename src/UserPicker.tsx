@@ -25,14 +25,14 @@ export function UserPicker({ users, activeId, onSelect, onSaved, onBack }: Props
         <header className="flex items-center gap-3">
           {onBack && <ArrowButton onClick={onBack} label="Volver" />}
           <div className="min-w-0">
-            <h1 className="text-2xl font-semibold tracking-tight">¿Quién sos?</h1>
-            <p className="text-sm text-neutral-400">Elegí un usuario para ver sus hábitos.</p>
+            <h1 className="text-2xl font-semibold tracking-tight">¿Quién eres?</h1>
+            <p className="text-sm text-neutral-400">Elige un usuario para ver sus hábitos.</p>
           </div>
         </header>
 
         {users.length === 0 ? (
           <p className="mt-6 rounded-2xl border border-dashed border-white/15 p-10 text-center text-sm text-neutral-400">
-            Todavía no hay usuarios. Creá el primero.
+            Todavía no hay usuarios. Crea el primero.
           </p>
         ) : (
           <ul className="mt-6 space-y-2">
@@ -156,7 +156,7 @@ function UserForm({
       const saved = editing ? await updateUser(editing.id, body) : await createUser(body);
       onSaved(saved, !editing);
     } catch {
-      setError("No se pudo guardar. Revisá el correo e intentá de nuevo.");
+      setError("No se pudo guardar. Revisa el correo e intenta de nuevo.");
     } finally {
       setBusy(false);
     }

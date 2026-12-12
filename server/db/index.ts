@@ -21,7 +21,7 @@ function create() {
   try {
     const db = drizzle(sqlite, { schema });
     migrate(db, { migrationsFolder: "./drizzle" });
-    if (!schemaMatches(sqlite)) throw new Error("el esquema no coincide con el esperado");
+    if (!schemaMatches(sqlite)) throw new Error("schema does not match the expected one");
     return db;
   } catch (error) {
     sqlite.close();
@@ -52,8 +52,8 @@ function init() {
     for (const suffix of ["", "-wal", "-shm"]) rmSync(`${path}${suffix}`, { force: true });
     const message = error instanceof Error ? error.message : String(error);
     console.error(
-      `habits: no se pudo migrar la base (${message}). ` +
-        `Backup en ${saved}; se crea una base nueva y vacía.`,
+      `habits: failed to migrate the database (${message}). ` +
+        `Backup at ${saved}; creating a new empty database.`,
     );
     return create();
   }

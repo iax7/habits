@@ -8,7 +8,7 @@ export function setActiveUser(id: number | null) {
 }
 
 function habitsPath(suffix = ""): string {
-  if (activeUserId === null) throw new Error("sin usuario activo");
+  if (activeUserId === null) throw new Error("no active user");
   return `/api/users/${activeUserId}/habits${suffix}`;
 }
 
@@ -72,7 +72,7 @@ export const setCheck = (id: number, day: string, on: boolean) =>
   );
 
 export const importBackup = (backup: Backup) => {
-  if (activeUserId === null) throw new Error("sin usuario activo");
+  if (activeUserId === null) throw new Error("no active user");
   return fetch(`/api/users/${activeUserId}/import`, {
     method: "POST",
     headers: { "content-type": "application/json" },

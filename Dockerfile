@@ -1,8 +1,8 @@
 FROM node:26-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
-# better-sqlite3 13 trae prebuilds N-API; --ignore-scripts evita el node-gyp
-# rebuild por defecto y usa el binario de prebuilds/ (x64 o arm64).
+# better-sqlite3 13 ships N-API prebuilds; --ignore-scripts skips the default
+# node-gyp rebuild and uses the binary from prebuilds/ (x64 or arm64).
 RUN npm ci --ignore-scripts
 COPY . .
 ARG GIT_COMMIT=dev

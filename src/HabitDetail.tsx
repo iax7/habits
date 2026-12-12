@@ -143,7 +143,7 @@ export function HabitDetail({ id, onBack, onChanged }: Props) {
       onChanged();
       onBack();
     } catch {
-      setDeleteError("No se pudo eliminar. Intentá de nuevo.");
+      setDeleteError("No se pudo eliminar. Intenta de nuevo.");
     } finally {
       setDeleting(false);
     }
@@ -183,7 +183,7 @@ export function HabitDetail({ id, onBack, onChanged }: Props) {
           <div className="min-w-0">
             <h1 className="truncate text-2xl font-semibold tracking-tight">{detail.name}</h1>
             <p className="text-sm text-neutral-400">
-              {detail.quota} días/semana · {detail.checkedDays.length} checks
+              {detail.quota} días/semana · {detail.checkedDays.length} registros
             </p>
           </div>
           <div className="ml-auto">
@@ -210,7 +210,7 @@ export function HabitDetail({ id, onBack, onChanged }: Props) {
         </Card>
 
         <Card>
-          <CardTitle help="Para cada día de la semana, el % de sus fechas que marcaste desde tu primer check. Si tu cuota es menor a 7, los días de descanso también bajan el número.">
+          <CardTitle help="Para cada día de la semana, el % de sus fechas que marcaste desde tu primer registro. Si tu cuota es menor a 7, los días de descanso también bajan el número.">
             Días de la semana
           </CardTitle>
           <ResponsiveContainer width="100%" height={120}>
@@ -335,7 +335,7 @@ function LoadError({ notFound }: { notFound: boolean }) {
       <p className="mt-1 text-sm leading-relaxed text-red-200/80">
         {notFound
           ? "Puede que se haya eliminado o que el enlace esté mal."
-          : "Revisá tu conexión y volvé a intentarlo."}
+          : "Revisa tu conexión y vuelve a intentarlo."}
       </p>
     </div>
   );
@@ -629,7 +629,7 @@ function Calendar({
       </div>
 
       <div className="mt-3 border-t border-white/5 pt-3">
-        <p className="text-[10px] tracking-wide text-neutral-500 uppercase">Checks del mes</p>
+        <p className="text-[10px] tracking-wide text-neutral-500 uppercase">Registros del mes</p>
         <p className="text-sm tabular-nums text-neutral-100">{monthTotal}</p>
       </div>
     </>
@@ -923,11 +923,12 @@ function monthProgress(detail: HabitDetailData) {
 function motivation(detail: HabitDetailData, thisWeek: number) {
   if (detail.bestStreak === 0) {
     const missing = detail.quota - thisWeek;
-    if (missing <= 0) return "Semana cumplida. A por la siguiente.";
-    return `Te ${missing === 1 ? "falta 1 día" : `faltan ${missing} días`} esta semana para arrancar la racha.`;
+    if (missing <= 0) return "Semana cumplida. Vamos por la siguiente.";
+    return `Te ${missing === 1 ? "falta 1 día" : `faltan ${missing} días`} esta semana para empezar la racha.`;
   }
-  if (detail.streak >= detail.bestStreak) return "Estás en tu mejor racha. No la sueltes.";
-  if (detail.streak === 0) return `Tu récord es de ${detail.bestStreak} semanas. A retomarlo.`;
+  if (detail.streak >= detail.bestStreak) return "Estás en tu mejor racha. No la dejes.";
+  if (detail.streak === 0)
+    return `Tu récord es de ${detail.bestStreak} semanas. Hay que retomarla.`;
   const missing = detail.bestStreak - detail.streak;
   return `Estás a ${missing} ${missing === 1 ? "semana" : "semanas"} de empatar tu récord.`;
 }

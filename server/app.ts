@@ -16,7 +16,7 @@ export const app = new Hono();
 
 export const TZ = process.env.TZ ?? "UTC";
 
-const daySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "formato YYYY-MM-DD");
+const daySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD format");
 const userParam = z.object({ userId: z.coerce.number().int().positive() });
 const idParam = userParam.extend({ id: z.coerce.number().int().positive() });
 const habitCheckParam = idParam.extend({ day: daySchema });
@@ -27,7 +27,7 @@ const emailField = z
   .max(254)
   .nullable()
   .refine((value) => value === null || value === "" || z.email().safeParse(value).success, {
-    message: "correo inválido",
+    message: "invalid email",
   })
   .transform((value) => (value ? value : null));
 
@@ -41,7 +41,7 @@ const patchUser = z
     name: z.string().trim().min(1).max(80).optional(),
     email: emailField.optional(),
   })
-  .refine((body) => Object.keys(body).length > 0, { message: "body vacío" });
+  .refine((body) => Object.keys(body).length > 0, { message: "empty body" });
 
 const createHabit = z.object({
   name: z.string().trim().min(1).max(80),
@@ -62,7 +62,7 @@ const patchHabit = z
       .nullish(),
     archived: z.boolean().optional(),
   })
-  .refine((body) => Object.keys(body).length > 0, { message: "body vacío" });
+  .refine((body) => Object.keys(body).length > 0, { message: "empty body" });
 
 const avatarUrl = (email: string | null) =>
   email
@@ -100,7 +100,7 @@ const checkDaysByHabit = (userId: number) => {
   return days;
 };
 
-const USER_NOT_FOUND = { error: "usuario no encontrado" };
+const USER_NOT_FOUND = { error: "user not found" };
 
 app.use("/api/*", logger());
 

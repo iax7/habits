@@ -53,7 +53,7 @@ export function Settings({
 
     const backup = backupSchema.safeParse(parsed);
     if (!backup.success) {
-      setError("El archivo no es un backup de hábitos válido.");
+      setError("El archivo no es un respaldo de hábitos válido.");
       return;
     }
     if (backup.data.habits.length === 0) {
@@ -74,7 +74,7 @@ export function Settings({
       setResult(`Se importaron ${res.habits} ${habits} y ${res.checks} ${checks}.`);
       await onImported();
     } catch {
-      setError("No se pudo importar. Intentá de nuevo.");
+      setError("No se pudo importar. Intenta de nuevo.");
     } finally {
       setBusy(false);
       setPending(null);
@@ -89,7 +89,7 @@ export function Settings({
       await deleteUser(user.id);
       onDeleted();
     } catch {
-      setDeleteError("No se pudieron eliminar tus datos. Intentá de nuevo.");
+      setDeleteError("No se pudieron eliminar tus datos. Intenta de nuevo.");
     } finally {
       setDeleting(false);
       setDeleteOpen(false);
@@ -117,7 +117,7 @@ export function Settings({
             Datos
           </h2>
           <p className="mt-1 text-xs text-neutral-500">
-            El backup incluye solo los hábitos de {user.name}.
+            El respaldo incluye solo los hábitos de {user.name}.
           </p>
           <div className="mt-3 grid grid-cols-2 gap-2 border-t border-white/5 pt-3">
             <button

@@ -27,7 +27,7 @@ export function Loading({ label = "Cargando…" }: { label?: string }) {
   );
 }
 
-export function LoadError({ label = "No se pudo cargar. Reintentá." }: { label?: string }) {
+export function LoadError({ label = "No se pudo cargar. Reintenta." }: { label?: string }) {
   return (
     <div role="alert" className="flex flex-col items-center justify-center gap-4 py-24 text-center">
       <svg

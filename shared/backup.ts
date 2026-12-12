@@ -6,9 +6,9 @@ const daySchema = z
   .refine((day) => {
     const date = new Date(`${day}T00:00:00Z`);
     return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === day;
-  }, "día inválido");
+  }, "invalid day");
 
-const isoDate = z.string().refine((value) => !Number.isNaN(Date.parse(value)), "fecha inválida");
+const isoDate = z.string().refine((value) => !Number.isNaN(Date.parse(value)), "invalid date");
 
 export const backupSchema = z.object({
   version: z.literal(1),
