@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { InstallPrompt, resetInstallPrompt } from "../InstallPrompt";
 
@@ -67,7 +67,7 @@ test("installs from the browser prompt and hides afterwards", async () => {
   });
 
   expect(prompt).toHaveBeenCalledOnce();
-  expect(screen.queryByText("Instalar app")).toBeNull();
+  await waitFor(() => expect(screen.queryByText("Instalar app")).toBeNull());
 });
 
 test("hides when the prompt is dismissed", async () => {
@@ -78,7 +78,7 @@ test("hides when the prompt is dismissed", async () => {
     fireEvent.click(screen.getByRole("button", { name: "Instalar" }));
   });
 
-  expect(screen.queryByText("Instalar app")).toBeNull();
+  await waitFor(() => expect(screen.queryByText("Instalar app")).toBeNull());
 });
 
 test("tells iOS users how to add it to the home screen", () => {
@@ -89,13 +89,13 @@ test("tells iOS users how to add it to the home screen", () => {
   expect(screen.queryByRole("button", { name: "Instalar" })).toBeNull();
 });
 
-test("dismisses the banner on close", () => {
+test("dismisses the banner on close", async () => {
   render(<InstallPrompt />);
   fireInstallPrompt("accepted");
 
   fireEvent.click(screen.getByRole("button", { name: "Descartar" }));
 
-  expect(screen.queryByText("Instalar app")).toBeNull();
+  await waitFor(() => expect(screen.queryByText("Instalar app")).toBeNull());
 });
 
 test("stays hidden when already running as an installed app", () => {
