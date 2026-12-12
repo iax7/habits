@@ -15,6 +15,11 @@ const standalone = () =>
 let pendingPrompt: BeforeInstallPromptEvent | null = null;
 const watchers = new Set<(prompt: BeforeInstallPromptEvent | null) => void>();
 
+const DISMISSED_KEY = "habits.installDismissedAt";
+
+// shortcut: a stored date disables the banner forever; add a cooldown when needed.
+const wasDismissed = () => localStorage.getItem(DISMISSED_KEY) !== null;
+
 function setPendingPrompt(prompt: BeforeInstallPromptEvent | null) {
   pendingPrompt = prompt;
   watchers.forEach((watch) => watch(prompt));
@@ -35,7 +40,7 @@ export function InstallPrompt() {
   const [deferredPrompt, setDeferredPrompt] = useState(pendingPrompt);
   const [isIOS, setIsIOS] = useState(false);
   const [isInstalled, setIsInstalled] = useState(false);
-  const [dismissed, setDismissed] = useState(false);
+  const [dismissed, setDismissed] = useState(wasDismissed);
 
   useEffect(() => {
     const ua = navigator.userAgent;
@@ -64,6 +69,11 @@ export function InstallPrompt() {
     const { outcome } = await deferredPrompt.userChoice;
     if (outcome === "accepted") setIsInstalled(true);
     setPendingPrompt(null);
+  }
+
+  function dismiss() {
+    localStorage.setItem(DISMISSED_KEY, new Date().toISOString());
+    setDismissed(true);
   }
 
   const visible = !isInstalled && !dismissed && (deferredPrompt !== null || isIOS);
@@ -116,7 +126,7 @@ export function InstallPrompt() {
             )}
             <button
               type="button"
-              onClick={() => setDismissed(true)}
+              onClick={dismiss}
               aria-label="Descartar"
               className="text-sm text-neutral-500 transition hover:text-neutral-300"
             >

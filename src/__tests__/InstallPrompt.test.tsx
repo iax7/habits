@@ -13,7 +13,10 @@ afterEach(() => {
   window.matchMedia = defaultMatchMedia;
 });
 
-beforeEach(resetInstallPrompt);
+beforeEach(() => {
+  resetInstallPrompt();
+  localStorage.clear();
+});
 
 function setUserAgent(value: string) {
   Object.defineProperty(navigator, "userAgent", { value, configurable: true });
@@ -96,6 +99,15 @@ test("dismisses the banner on close", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Descartar" }));
 
   await waitFor(() => expect(screen.queryByText("Instalar app")).toBeNull());
+  expect(localStorage.getItem("habits.installDismissedAt")).toBeTruthy();
+});
+
+test("stays hidden when it was dismissed on an earlier visit", () => {
+  localStorage.setItem("habits.installDismissedAt", "2026-12-12T08:00:00.000Z");
+  render(<InstallPrompt />);
+  fireInstallPrompt("accepted");
+
+  expect(screen.queryByText("Instalar app")).toBeNull();
 });
 
 test("stays hidden when already running as an installed app", () => {
