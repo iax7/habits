@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
-import { InstallPrompt } from "../InstallPrompt";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { InstallPrompt, resetInstallPrompt } from "../InstallPrompt";
 
 const IPHONE_UA =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1";
@@ -12,6 +12,8 @@ afterEach(() => {
   Object.defineProperty(navigator, "userAgent", { value: originalUserAgent, configurable: true });
   window.matchMedia = defaultMatchMedia;
 });
+
+beforeEach(resetInstallPrompt);
 
 function setUserAgent(value: string) {
   Object.defineProperty(navigator, "userAgent", { value, configurable: true });
@@ -47,6 +49,12 @@ function fireInstallPrompt(outcome: "accepted" | "dismissed") {
 test("stays hidden when the browser offers no prompt", () => {
   render(<InstallPrompt />);
   expect(screen.queryByText("Instalar app")).toBeNull();
+});
+
+test("shows a prompt that fired before the component mounted", () => {
+  fireInstallPrompt("accepted");
+  render(<InstallPrompt />);
+  expect(screen.getByText("Instalar app")).toBeTruthy();
 });
 
 test("installs from the browser prompt and hides afterwards", async () => {

@@ -10,8 +10,29 @@ const standalone = () =>
   window.matchMedia("(display-mode: standalone)").matches ||
   (navigator as { standalone?: boolean }).standalone === true;
 
+// Chrome fires beforeinstallprompt once, right after load, before React mounts.
+// Capture it at module scope so a late-mounting banner still sees it.
+let pendingPrompt: BeforeInstallPromptEvent | null = null;
+const watchers = new Set<(prompt: BeforeInstallPromptEvent | null) => void>();
+
+function setPendingPrompt(prompt: BeforeInstallPromptEvent | null) {
+  pendingPrompt = prompt;
+  watchers.forEach((watch) => watch(prompt));
+}
+
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  setPendingPrompt(event as BeforeInstallPromptEvent);
+});
+
+window.addEventListener("appinstalled", () => setPendingPrompt(null));
+
+export function resetInstallPrompt() {
+  setPendingPrompt(null);
+}
+
 export function InstallPrompt() {
-  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [deferredPrompt, setDeferredPrompt] = useState(pendingPrompt);
   const [isIOS, setIsIOS] = useState(false);
   const [isInstalled, setIsInstalled] = useState(false);
   const [dismissed, setDismissed] = useState(false);
@@ -28,19 +49,11 @@ export function InstallPrompt() {
       return;
     }
 
-    const onBeforeInstall = (e: Event) => {
-      e.preventDefault();
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
-    };
-    const onAppInstalled = () => {
-      setIsInstalled(true);
-      setDeferredPrompt(null);
-    };
-
-    window.addEventListener("beforeinstallprompt", onBeforeInstall);
+    watchers.add(setDeferredPrompt);
+    const onAppInstalled = () => setIsInstalled(true);
     window.addEventListener("appinstalled", onAppInstalled);
     return () => {
-      window.removeEventListener("beforeinstallprompt", onBeforeInstall);
+      watchers.delete(setDeferredPrompt);
       window.removeEventListener("appinstalled", onAppInstalled);
     };
   }, []);
@@ -50,7 +63,7 @@ export function InstallPrompt() {
     await deferredPrompt.prompt();
     const { outcome } = await deferredPrompt.userChoice;
     if (outcome === "accepted") setIsInstalled(true);
-    setDeferredPrompt(null);
+    setPendingPrompt(null);
   }
 
   if (isInstalled || dismissed || (!deferredPrompt && !isIOS)) return null;
