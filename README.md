@@ -46,6 +46,7 @@ old data stays in the backup file.
 | GET    | `/api/users/:userId/habits/:id`             | detail with history, streak and record       |
 | POST   | `/api/users/:userId/habits`                 | create `{ name, quota?, color? }`            |
 | PATCH  | `/api/users/:userId/habits/:id`             | edit `name/quota/color/archived`             |
+| DELETE | `/api/users/:userId/habits/:id`             | delete the habit with its checks             |
 | PUT    | `/api/users/:userId/habits/:id/checks/:day` | mark `YYYY-MM-DD` (idempotent)               |
 | DELETE | `/api/users/:userId/habits/:id/checks/:day` | unmark                                       |
 | GET    | `/api/users/:userId/export`                 | download that user's backup                  |

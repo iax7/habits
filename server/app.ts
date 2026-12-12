@@ -248,6 +248,18 @@ app.patch(
   },
 );
 
+app.delete("/api/users/:userId/habits/:id", zValidator("param", idParam), (c) => {
+  const { userId, id } = c.req.valid("param");
+  if (!userExists(userId)) return c.json(USER_NOT_FOUND, 404);
+  const row = db
+    .delete(habits)
+    .where(and(eq(habits.id, id), eq(habits.userId, userId)))
+    .returning({ id: habits.id })
+    .get();
+  if (!row) return c.json({ error: "no encontrado" }, 404);
+  return c.json({ ok: true });
+});
+
 app.put("/api/users/:userId/habits/:id/checks/:day", zValidator("param", habitCheckParam), (c) => {
   const { userId, id, day } = c.req.valid("param");
   if (!findHabit(userId, id)) return c.json({ error: "no encontrado" }, 404);

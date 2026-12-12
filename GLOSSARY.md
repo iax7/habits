@@ -52,8 +52,12 @@ _Avoid_: Best streak, max streak
 
 **Archived habit**:
 A habit removed from the active list that keeps its checks, streaks and
-statistics. It replaces deletion.
+statistics. It can be unarchived from its detail page.
 _Avoid_: Deleted, inactive
+
+**Deleted habit**:
+Irreversible removal of a habit and all its checks.
+_Avoid_: Archived, inactive
 
 **Backup**:
 A JSON file with every habit of one user —archived included— and the days each

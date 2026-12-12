@@ -77,6 +77,28 @@ test("scopes each user's habits and cascades user deletion", async () => {
   );
 });
 
+test("archives, unarchives and deletes a habit", async () => {
+  const user = await post("/api/users", { name: "Dani" });
+  const base = `/api/users/${user.body.id}/habits`;
+  const habit = await post(base, { name: "Nadar", quota: 2 });
+  const patch = (body: unknown) =>
+    call(`${base}/${habit.body.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+
+  assert.equal((await patch({ archived: true })).body.archivedAt !== null, true);
+  assert.deepEqual((await call(base)).body.habits, []);
+  assert.equal((await patch({ archived: false })).body.archivedAt, null);
+  assert.equal((await call(base)).body.habits.length, 1);
+
+  await app.request(`${base}/${habit.body.id}/checks/2026-12-01`, { method: "PUT" });
+  assert.equal((await call(`${base}/${habit.body.id}`, { method: "DELETE" })).status, 200);
+  assert.equal((await call(`${base}/${habit.body.id}`)).status, 404);
+  assert.deepEqual((await call(base)).body.habits, []);
+});
+
 test("rejects an invalid email", async () => {
   const res = await post("/api/users", { name: "Ceci", email: "no-es-correo" });
   assert.equal(res.status, 400);

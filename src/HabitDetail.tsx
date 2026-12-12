@@ -15,7 +15,7 @@ import {
   YAxis,
 } from "recharts";
 import { addDays, mondayOf } from "../shared/date";
-import { getHabit, setCheck, updateHabit } from "./api";
+import { deleteHabit, getHabit, setArchived, setCheck, updateHabit } from "./api";
 import { ArrowButton } from "./ArrowButton";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { EditHabit } from "./EditHabit";
@@ -64,15 +64,19 @@ type Props = {
 
 export function HabitDetail({ id, onBack, onChanged }: Props) {
   const [detail, setDetail] = useState<HabitDetailData | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ notFound: boolean } | null>(null);
   const [pendingDay, setPendingDay] = useState<string | null>(null);
+  const [archiving, setArchiving] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
       setDetail(await getHabit(id));
       setError(null);
-    } catch {
-      setError("No se pudo cargar el hábito.");
+    } catch (err) {
+      setError({ notFound: err instanceof Error && err.message.startsWith("404 ") });
     }
   }, [id]);
 
@@ -112,12 +116,39 @@ export function HabitDetail({ id, onBack, onChanged }: Props) {
     onChanged();
   }
 
+  async function toggleArchived() {
+    if (!detail || archiving) return;
+    setArchiving(true);
+    try {
+      await setArchived(detail.id, !detail.archivedAt);
+      await load();
+      onChanged();
+    } finally {
+      setArchiving(false);
+    }
+  }
+
+  async function removeHabit() {
+    if (deleting) return;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await deleteHabit(id);
+      onChanged();
+      onBack();
+    } catch {
+      setDeleteError("No se pudo eliminar. Intentá de nuevo.");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   if (!detail) {
     return (
       <main className="min-h-dvh bg-neutral-950 text-neutral-100">
         <div className="mx-auto max-w-xl px-4 py-8">
           <ArrowButton onClick={onBack} label="Volver" />
-          {error ? <p className="mt-6 text-sm text-neutral-400">{error}</p> : <Loading />}
+          {error ? <LoadError notFound={error.notFound} /> : <Loading />}
         </div>
       </main>
     );
@@ -261,6 +292,35 @@ export function HabitDetail({ id, onBack, onChanged }: Props) {
         </Card>
 
         <HistoryCard detail={detail} color={color} />
+
+        <Card>
+          <CardTitle>Administrar</CardTitle>
+          <p className="text-sm text-neutral-400">
+            {detail.archivedAt
+              ? "Archivado: no aparece en la lista principal."
+              : "Archivar lo quita de la lista principal y conserva su historial."}
+          </p>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => void toggleArchived()}
+              disabled={archiving}
+              className="rounded-lg border border-white/15 px-3 py-2 text-sm text-neutral-200 transition hover:border-white/25 hover:bg-white/5 disabled:opacity-40"
+            >
+              {detail.archivedAt ? "Desarchivar" : "Archivar"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDeleteError(null);
+                setConfirmDelete(true);
+              }}
+              className="rounded-lg bg-red-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-red-500"
+            >
+              Eliminar
+            </button>
+          </div>
+        </Card>
       </div>
 
       <ConfirmDialog
@@ -278,7 +338,38 @@ export function HabitDetail({ id, onBack, onChanged }: Props) {
           if (day) void apply(day, true);
         }}
       />
+
+      <ConfirmDialog
+        open={confirmDelete}
+        title={`¿Eliminar "${detail.name}" con todo su historial? Esta acción no se puede deshacer.`}
+        confirmLabel="Eliminar"
+        destructive
+        confirmDisabled={deleting}
+        onCancel={() => setConfirmDelete(false)}
+        onConfirm={() => void removeHabit()}
+      >
+        {deleteError && <p className="mt-3 text-sm text-red-300">{deleteError}</p>}
+      </ConfirmDialog>
     </main>
+  );
+}
+
+function LoadError({ notFound }: { notFound: boolean }) {
+  return (
+    <div
+      role="alert"
+      className="mt-6 rounded-2xl bg-red-500/10 p-6 text-center ring-1 ring-red-500/30 backdrop-blur"
+    >
+      <p className="text-5xl font-bold tracking-tight text-red-300">{notFound ? "404" : "¡Ups!"}</p>
+      <h2 className="mt-3 text-base font-semibold text-red-200">
+        {notFound ? "No encontramos este hábito" : "No se pudo cargar el hábito"}
+      </h2>
+      <p className="mt-1 text-sm leading-relaxed text-red-200/80">
+        {notFound
+          ? "Puede que se haya eliminado o que el enlace esté mal."
+          : "Revisá tu conexión y volvé a intentarlo."}
+      </p>
+    </div>
   );
 }
 

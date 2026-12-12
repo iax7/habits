@@ -4,7 +4,7 @@ import { createHabit, getHabits, getUsers, setActiveUser, setCheck } from "./api
 import { ConfirmDialog } from "./ConfirmDialog";
 import { CreateHabit } from "./CreateHabit";
 import { HabitCard } from "./HabitCard";
-import { Loading } from "./Loading";
+import { LoadError, Loading } from "./Loading";
 import { Settings } from "./Settings";
 import type { Habit, User } from "./types";
 import { UserAvatar } from "./UserAvatar";
@@ -210,7 +210,7 @@ export default function App() {
     return (
       <main className="min-h-dvh bg-neutral-950 text-neutral-100">
         <div className="mx-auto max-w-xl px-4 py-8">
-          {error ? <p className="text-sm text-red-300">{error}</p> : <Loading />}
+          {error ? <LoadError label={error} /> : <Loading />}
         </div>
       </main>
     );
@@ -321,12 +321,16 @@ export default function App() {
           )}
         </p>
 
-        {error && (
+        {error && state && (
           <p className="mb-4 rounded-xl bg-red-500/10 px-4 py-3 text-sm text-red-300">{error}</p>
         )}
 
         {!state ? (
-          <Loading />
+          error ? (
+            <LoadError />
+          ) : (
+            <Loading />
+          )
         ) : state.habits.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-white/15 p-10 text-center text-sm text-neutral-400">
             Todavía no hay hábitos. Creá el primero.

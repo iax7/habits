@@ -49,6 +49,16 @@ export const updateHabit = (id: number, body: { name: string; quota: number; col
     body: JSON.stringify(body),
   }).then(json<Habit>);
 
+export const setArchived = (id: number, archived: boolean) =>
+  fetch(habitsPath(`/${id}`), {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ archived }),
+  }).then(json<Habit>);
+
+export const deleteHabit = (id: number) =>
+  fetch(habitsPath(`/${id}`), { method: "DELETE" }).then(json<{ ok: boolean }>);
+
 export const createHabit = (body: { name: string; quota: number; color: string }) =>
   fetch(habitsPath(), {
     method: "POST",
