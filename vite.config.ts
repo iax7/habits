@@ -24,6 +24,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: "autoUpdate",
+      workbox: { importScripts: ["/sw-extra.js"] },
       includeAssets: ["apple-touch-icon.png"],
       manifest: {
         name: "Hábitos",

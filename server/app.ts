@@ -352,5 +352,17 @@ app.post(
   },
 );
 
+app.all("/api/*", (c) => c.json({ error: "no encontrado" }, 404));
+
+const NO_CACHE_PATHS = new Set(["/sw.js", "/registerSW.js", "/manifest.webmanifest"]);
+
+app.use("*", async (c, next) => {
+  await next();
+  const contentType = c.res.headers.get("content-type") ?? "";
+  if (contentType.includes("text/html") || NO_CACHE_PATHS.has(new URL(c.req.url).pathname)) {
+    c.header("cache-control", "no-cache");
+  }
+});
+
 app.use("*", serveStatic({ root: "./dist" }));
 app.get("*", serveStatic({ path: "./dist/index.html" }));
