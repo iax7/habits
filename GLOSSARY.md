@@ -28,7 +28,7 @@ or not— and there is at most one per habit and day.
 _Avoid_: Entry, log, completion, tick
 
 **Day**:
-The calendar date in the server timezone (`America/Merida`), in `YYYY-MM-DD`
+The calendar date in the server timezone (UTC by default), in `YYYY-MM-DD`
 format. It is the unit that groups checks.
 _Avoid_: Timestamp, instant
 

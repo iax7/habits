@@ -106,8 +106,8 @@ docker build \
 
 The image supports `arm64` and `amd64`; there is no `arm/v7` (32-bit).
 
-Open <http://localhost:3000>. The image uses `TZ=America/Merida` and
-`DATABASE_PATH=/data/habits.db`.
+Open <http://localhost:3000>. The image uses UTC by default (`TZ` can override
+it) and `DATABASE_PATH=/data/habits.db`.
 
 On hosts with Podman, the same commands work with `podman` instead of `docker`.
 

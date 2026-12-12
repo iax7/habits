@@ -8,7 +8,6 @@ services:
     ports:
       - "3000:3000"
     environment:
-      TZ: America/Merida
       DATABASE_PATH: /data/habits.db
     volumes:
       - ${DATA_DIR:-/DATA/AppData/habits}:/data

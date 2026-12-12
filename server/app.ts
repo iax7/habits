@@ -14,7 +14,7 @@ import { computeBestStreak, computeStreak } from "./streak.ts";
 
 export const app = new Hono();
 
-const TZ = process.env.TZ ?? "America/Merida";
+export const TZ = process.env.TZ ?? "UTC";
 
 const daySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "formato YYYY-MM-DD");
 const userParam = z.object({ userId: z.coerce.number().int().positive() });

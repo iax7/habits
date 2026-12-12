@@ -10,7 +10,7 @@ RUN npm run build && npm prune --omit=dev
 
 FROM node:26-slim AS runtime
 WORKDIR /app
-ENV NODE_ENV=production PORT=3000 TZ=America/Merida DATABASE_PATH=/data/habits.db
+ENV NODE_ENV=production PORT=3000 DATABASE_PATH=/data/habits.db
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/dist-server ./dist-server
