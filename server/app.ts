@@ -3,6 +3,7 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { zValidator } from "@hono/zod-validator";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { bodyLimit } from "hono/body-limit";
+import { logger } from "hono/logger";
 import { Hono } from "hono";
 import { z } from "zod";
 import { db } from "./db/index.ts";
@@ -100,6 +101,8 @@ const checkDaysByHabit = (userId: number) => {
 };
 
 const USER_NOT_FOUND = { error: "usuario no encontrado" };
+
+app.use("/api/*", logger());
 
 app.get("/api/health", (c) => c.json({ ok: true }));
 

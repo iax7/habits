@@ -176,9 +176,13 @@ export default function App() {
   function selectUser(user: User) {
     localStorage.setItem(STORAGE_KEY, String(user.id));
     setActiveUser(user.id);
-    setUserId(user.id);
-    setState(null);
-    setPendingUnmark(null);
+    if (user.id === userId) {
+      void refresh();
+    } else {
+      setUserId(user.id);
+      setState(null);
+      setPendingUnmark(null);
+    }
     if (usersOpen) closeUsers();
   }
 

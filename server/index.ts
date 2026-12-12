@@ -2,9 +2,12 @@ import { serve } from "@hono/node-server";
 import { app } from "./app.ts";
 
 const port = Number(process.env.PORT ?? 3000);
+const databasePath = process.env.DATABASE_PATH ?? "./data/habits.db";
+
+console.log(`habits: database ${databasePath}`);
 
 const server = serve({ fetch: app.fetch, port }, (info) => {
-  console.log(`listening on http://localhost:${info.port}`);
+  console.log(`habits: listening on http://localhost:${info.port}`);
 });
 
 // Node as PID 1 ignores SIGTERM without a handler: without this, stop takes 10s.
