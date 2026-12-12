@@ -1,7 +1,80 @@
-import { ArrowButton } from "./HabitDetail";
+import { useRef, useState, type ChangeEvent } from "react";
+import { backupSchema, type Backup } from "../shared/backup";
+import { importBackup } from "./api";
 import { buildInfo } from "./build-info";
+import { ConfirmDialog } from "./ConfirmDialog";
+import { ArrowButton } from "./HabitDetail";
 
-export function Settings({ onBack }: { onBack: () => void }) {
+const iconProps = {
+  viewBox: "0 0 24 24",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 2,
+  strokeLinecap: "round",
+  strokeLinejoin: "round",
+} as const;
+
+export function Settings({
+  onBack,
+  onImported,
+}: {
+  onBack: () => void;
+  onImported: () => Promise<void>;
+}) {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [pending, setPending] = useState<Backup | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<string | null>(null);
+
+  async function pickFile(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    setError(null);
+    setResult(null);
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(await file.text());
+    } catch {
+      setError("El archivo no es JSON válido.");
+      return;
+    }
+
+    const backup = backupSchema.safeParse(parsed);
+    if (!backup.success) {
+      setError("El archivo no es un backup de hábitos válido.");
+      return;
+    }
+    if (backup.data.habits.length === 0) {
+      setError("El archivo no contiene hábitos.");
+      return;
+    }
+    setPending(backup.data);
+  }
+
+  async function confirmImport() {
+    if (!pending || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await importBackup(pending);
+      const habits = res.habits === 1 ? "hábito" : "hábitos";
+      const checks = res.checks === 1 ? "registro" : "registros";
+      setResult(`Se importaron ${res.habits} ${habits} y ${res.checks} ${checks}.`);
+      await onImported();
+    } catch {
+      setError("No se pudo importar. Intentá de nuevo.");
+    } finally {
+      setBusy(false);
+      setPending(null);
+    }
+  }
+
+  const recordCount = pending?.habits.reduce((sum, habit) => sum + habit.checks.length, 0) ?? 0;
+
   return (
     <main className="min-h-dvh bg-neutral-950 text-neutral-100">
       <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_top,rgba(34,197,94,0.08),transparent_60%)]" />
@@ -10,6 +83,52 @@ export function Settings({ onBack }: { onBack: () => void }) {
           <ArrowButton onClick={onBack} label="Volver" />
           <h1 className="text-2xl font-semibold tracking-tight">Ajustes</h1>
         </header>
+
+        <section className="mt-6 rounded-2xl bg-neutral-900/60 p-4 ring-1 ring-white/10 backdrop-blur">
+          <h2 className="flex items-center gap-2 text-sm font-medium text-neutral-300">
+            <svg {...iconProps} className="size-4" aria-hidden>
+              <ellipse cx="12" cy="5" rx="9" ry="3" />
+              <path d="M3 5v14a9 3 0 0 0 18 0V5" />
+              <path d="M3 12a9 3 0 0 0 18 0" />
+            </svg>
+            Datos
+          </h2>
+          <div className="mt-3 grid grid-cols-2 gap-2 border-t border-white/5 pt-3">
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              className="flex items-center justify-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm text-neutral-200 transition hover:border-white/25 hover:bg-white/5"
+            >
+              <svg {...iconProps} className="size-4" aria-hidden>
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <path d="m17 8-5-5-5 5" />
+                <path d="M12 3v12" />
+              </svg>
+              Importar
+            </button>
+            <a
+              href="/api/export"
+              download
+              className="flex items-center justify-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm text-neutral-200 transition hover:border-white/25 hover:bg-white/5"
+            >
+              <svg {...iconProps} className="size-4" aria-hidden>
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <path d="m7 10 5 5 5-5" />
+                <path d="M12 15V3" />
+              </svg>
+              Exportar
+            </a>
+          </div>
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".json,application/json"
+            onChange={pickFile}
+            className="hidden"
+          />
+          {error && <p className="mt-3 text-sm text-red-300">{error}</p>}
+          {result && <p className="mt-3 text-sm text-emerald-400">{result}</p>}
+        </section>
 
         <section className="mt-6 rounded-2xl bg-neutral-900/60 p-4 ring-1 ring-white/10 backdrop-blur">
           <h2 className="text-sm font-medium text-neutral-300">Acerca de</h2>
@@ -27,6 +146,33 @@ export function Settings({ onBack }: { onBack: () => void }) {
           </dl>
         </section>
       </div>
+
+      <ConfirmDialog
+        open={pending !== null}
+        title={`¿Importar ${pending?.habits.length ?? 0} ${
+          pending?.habits.length === 1 ? "hábito" : "hábitos"
+        } y ${recordCount} ${recordCount === 1 ? "registro" : "registros"}?`}
+        confirmLabel="Importar"
+        confirmDisabled={busy}
+        onConfirm={() => void confirmImport()}
+        onCancel={() => setPending(null)}
+      >
+        <ul className="mt-3 max-h-64 space-y-1 overflow-y-auto border-t border-white/5 pt-3 text-sm">
+          {pending?.habits.map((habit, i) => (
+            <li key={i} className="flex items-baseline justify-between gap-3">
+              <span className="truncate text-neutral-200">
+                {habit.name}
+                {habit.archivedAt && (
+                  <span className="ml-1 text-xs text-neutral-500">(archivado)</span>
+                )}
+              </span>
+              <span className="shrink-0 text-xs tabular-nums text-neutral-400">
+                {habit.checks.length} registros
+              </span>
+            </li>
+          ))}
+        </ul>
+      </ConfirmDialog>
     </main>
   );
 }

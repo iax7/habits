@@ -1,3 +1,4 @@
+import type { Backup } from "../shared/backup";
 import type { Habit, HabitDetail, HabitsResponse } from "./types";
 
 async function json<T>(res: Response): Promise<T> {
@@ -27,3 +28,10 @@ export const setCheck = (id: number, day: string, on: boolean) =>
   fetch(`/api/habits/${id}/checks/${day}`, { method: on ? "PUT" : "DELETE" }).then(
     json<{ ok: boolean }>,
   );
+
+export const importBackup = (backup: Backup) =>
+  fetch("/api/import", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(backup),
+  }).then(json<{ habits: number; checks: number }>);

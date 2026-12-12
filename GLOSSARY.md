@@ -47,3 +47,9 @@ _Avoid_: Best streak, max streak
 A habit removed from the active list that keeps its checks, streaks and
 statistics. It replaces deletion.
 _Avoid_: Deleted, inactive
+
+**Backup**:
+A JSON file with every habit —archived included— and the days each was checked.
+It restores or moves the data to another installation. Importing always adds the
+habits as new; it never merges with or replaces existing ones.
+_Avoid_: Dump, export file

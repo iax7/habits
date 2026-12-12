@@ -1,11 +1,13 @@
 import { serveStatic } from "@hono/node-server/serve-static";
 import { zValidator } from "@hono/zod-validator";
 import { and, asc, eq, isNull } from "drizzle-orm";
+import { bodyLimit } from "hono/body-limit";
 import { Hono } from "hono";
 import { z } from "zod";
 import { db } from "./db";
 import { checks, habits } from "./db/schema";
 import { dayInTZ, addDays, mondayOf, weekDays } from "../shared/date.ts";
+import { backupSchema, type Backup } from "../shared/backup.ts";
 import { computeBestStreak, computeStreak } from "./streak.ts";
 
 export const app = new Hono();
@@ -137,6 +139,75 @@ app.delete("/api/habits/:id/checks/:day", zValidator("param", habitCheckParam), 
     .run();
   return c.json({ ok: true });
 });
+
+app.get("/api/export", (c) => {
+  const rows = db.select().from(habits).orderBy(asc(habits.id)).all();
+
+  const days = new Map<number, string[]>();
+  for (const chk of db
+    .select({ habitId: checks.habitId, day: checks.day })
+    .from(checks)
+    .orderBy(asc(checks.day))
+    .all()) {
+    const list = days.get(chk.habitId);
+    if (list) list.push(chk.day);
+    else days.set(chk.habitId, [chk.day]);
+  }
+
+  const payload: Backup = {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    habits: rows.map((habit) => ({
+      name: habit.name,
+      quota: habit.quota,
+      color: habit.color,
+      createdAt: habit.createdAt.toISOString(),
+      archivedAt: habit.archivedAt?.toISOString() ?? null,
+      checks: days.get(habit.id) ?? [],
+    })),
+  };
+
+  c.header("content-disposition", `attachment; filename="habitos-${dayInTZ(TZ)}.json"`);
+  return c.json(payload);
+});
+
+app.post(
+  "/api/import",
+  bodyLimit({
+    maxSize: 5 * 1024 * 1024,
+    onError: (c) => c.json({ error: "archivo demasiado grande" }, 413),
+  }),
+  zValidator("json", backupSchema),
+  (c) => {
+    const body = c.req.valid("json");
+
+    const result = db.transaction((tx) => {
+      let checkCount = 0;
+      for (const habit of body.habits) {
+        const row = tx
+          .insert(habits)
+          .values({
+            name: habit.name,
+            quota: habit.quota,
+            color: habit.color,
+            createdAt: new Date(habit.createdAt),
+            archivedAt: habit.archivedAt ? new Date(habit.archivedAt) : null,
+          })
+          .returning({ id: habits.id })
+          .get();
+
+        const rows = [...new Set(habit.checks)].map((day) => ({ habitId: row.id, day }));
+        if (rows.length > 0) {
+          tx.insert(checks).values(rows).onConflictDoNothing().run();
+        }
+        checkCount += rows.length;
+      }
+      return { habits: body.habits.length, checks: checkCount };
+    });
+
+    return c.json(result, 201);
+  },
+);
 
 app.use("*", serveStatic({ root: "./dist" }));
 app.get("*", serveStatic({ path: "./dist/index.html" }));

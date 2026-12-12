@@ -115,7 +115,7 @@ export default function App() {
   }
 
   if (settingsOpen) {
-    return <Settings onBack={closeSettings} />;
+    return <Settings onBack={closeSettings} onImported={refresh} />;
   }
 
   if (habitId !== null) {
