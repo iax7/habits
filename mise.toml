@@ -1,0 +1,22 @@
+[tools]
+node = "26"
+
+[tasks.image]
+description = "Build the Docker image tagged with the package version"
+run = '''
+docker build \
+  --build-arg GIT_COMMIT=$(git rev-parse --short HEAD 2>/dev/null || echo dev) \
+  -t habits:$(node -p "require('./package.json').version") \
+  -t habits .
+'''
+
+[tasks.release]
+description = "Bump the version, commit, tag and build the Docker image"
+usage = '''
+arg "[bump]" default="patch" {
+  choices "patch" "minor" "major"
+}
+'''
+run = '''
+npm version "${usage_bump?}" && mise run image
+'''

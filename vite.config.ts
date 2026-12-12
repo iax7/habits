@@ -1,4 +1,5 @@
 import { execSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
@@ -13,6 +14,7 @@ function git(command: string): string {
 }
 
 const buildInfo = {
+  version: JSON.parse(readFileSync("package.json", "utf8")).version,
   commit: process.env.GIT_COMMIT || git("git rev-parse --short HEAD") || "dev",
   date: new Date().toISOString(),
 };

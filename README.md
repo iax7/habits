@@ -8,6 +8,19 @@ Personal habit tracker. Stack in `docs/adr/0001-stack.md`. Requires **Node 26**.
 
 ![Habit detail with record, heatmap and monthly calendar](docs/img/2-habit.png)
 
+## Version
+
+[Semantic versioning](https://semver.org/). The current version is `0.7.0` and
+lives in `package.json` (`version`). To release, run:
+
+```sh
+mise run release          # patch: 0.7.0 -> 0.7.1
+mise run release minor    # 0.7.0 -> 0.8.0
+mise run release major    # 0.7.0 -> 1.0.0
+```
+
+It bumps `package.json`, creates the commit and tag, and builds the Docker image.
+
 ## Development
 
 ```sh
@@ -75,23 +88,23 @@ npm run format:check
 ## Docker image
 
 ```sh
-docker build \
-  --build-arg GIT_COMMIT=$(git rev-parse --short HEAD) \
-  -t habits .
+mise run image
 mkdir -p /DATA/AppData/habits
 sudo chown 1000:1000 /DATA/AppData/habits
 docker run --rm -p 3000:3000 -v /DATA/AppData/habits:/data habits
 ```
 
-The commit and build date shown in **Ajustes → Acerca de** are baked at
-build time. In development they come from the local repo. In Docker, without
-`--build-arg GIT_COMMIT` (and with no `.git` in the context) the commit falls
-back to `dev`.
-With compose, export the value before generating the image:
+`mise run image` tags the image as `habits:<version>` and `habits`, and passes the
+short commit as `GIT_COMMIT` automatically.
+
+The version and commit shown in **Ajustes → Acerca de** are baked at build time.
+The version is read from `package.json`, so Docker picks it up on its own: no
+build-arg is needed. The commit comes from the local repo in development; outside
+a repo it falls back to `dev`.
+With compose, build the image first and then start it:
 
 ```sh
-export GIT_COMMIT=$(git rev-parse --short HEAD)
-docker compose build
+mise run image
 docker compose up -d
 ```
 
@@ -99,10 +112,7 @@ Build **on the device** (arm64 on the Pi) so the image matches its architecture.
 From x86, with qemu registered:
 
 ```sh
-docker build \
-  --platform linux/arm64 \
-  --build-arg GIT_COMMIT=$(git rev-parse --short HEAD) \
-  -t habits .
+DOCKER_DEFAULT_PLATFORM=linux/arm64 mise run image
 ```
 
 The image supports `arm64` and `amd64`; there is no `arm/v7` (32-bit).

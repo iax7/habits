@@ -190,6 +190,10 @@ export function Settings({
           </h2>
           <dl className="mt-3 space-y-3 border-t border-white/5 pt-3 text-sm">
             <div className="flex items-baseline justify-between gap-4">
+              <dt className="text-neutral-400">Versión</dt>
+              <dd className="font-mono text-neutral-200">{buildInfo.version}</dd>
+            </div>
+            <div className="flex items-baseline justify-between gap-4">
               <dt className="text-neutral-400">Commit</dt>
               <dd className="font-mono text-neutral-200">{buildInfo.commit}</dd>
             </div>
