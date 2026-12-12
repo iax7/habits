@@ -3,7 +3,7 @@ import { backupSchema, type Backup } from "../shared/backup";
 import { deleteUser, exportUrl, importBackup } from "./api";
 import { buildInfo } from "./build-info";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { ArrowButton } from "./HabitDetail";
+import { ArrowButton } from "./ArrowButton";
 import type { User } from "./types";
 
 const iconProps = {

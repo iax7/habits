@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createUser, updateUser } from "./api";
-import { ArrowButton } from "./HabitDetail";
+import { ArrowButton } from "./ArrowButton";
 import type { User } from "./types";
 import { UserAvatar } from "./UserAvatar";
 import { useDialogViewport } from "./useDialogViewport";

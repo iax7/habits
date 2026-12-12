@@ -1,15 +1,17 @@
 import { AnimatePresence, motion } from "motion/react";
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { createHabit, getHabits, getUsers, setActiveUser, setCheck } from "./api";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { CreateHabit } from "./CreateHabit";
 import { HabitCard } from "./HabitCard";
-import { HabitDetail } from "./HabitDetail";
 import { Loading } from "./Loading";
 import { Settings } from "./Settings";
 import type { Habit, User } from "./types";
 import { UserAvatar } from "./UserAvatar";
 import { UserPicker } from "./UserPicker";
+
+// recharts only lives in HabitDetail, so keep it out of the initial bundle.
+const HabitDetail = lazy(() => import("./HabitDetail").then((m) => ({ default: m.HabitDetail })));
 
 const STORAGE_KEY = "habits.userId";
 
@@ -246,7 +248,19 @@ export default function App() {
   }
 
   if (habitId !== null) {
-    return <HabitDetail id={habitId} onBack={closeHabit} onChanged={refresh} />;
+    return (
+      <Suspense
+        fallback={
+          <main className="min-h-dvh bg-neutral-950 text-neutral-100">
+            <div className="mx-auto max-w-xl px-4 py-8">
+              <Loading />
+            </div>
+          </main>
+        }
+      >
+        <HabitDetail id={habitId} onBack={closeHabit} onChanged={refresh} />
+      </Suspense>
+    );
   }
 
   const total = state?.habits.length ?? 0;
