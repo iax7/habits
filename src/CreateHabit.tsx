@@ -103,13 +103,13 @@ export function CreateHabit({ onCreate }: { onCreate: (habit: NewHabit) => Promi
           />
 
           <p className="mt-5 mb-2 text-xs text-neutral-400">Días por semana</p>
-          <div className="flex gap-1">
+          <div className="grid grid-cols-7 gap-1">
             {Array.from({ length: 7 }, (_, i) => i + 1).map((n) => (
               <button
                 type="button"
                 key={n}
                 onClick={() => setQuota(n)}
-                className="grid size-8 place-items-center rounded-lg text-sm"
+                className="grid aspect-square place-items-center rounded-lg text-sm"
                 style={{
                   backgroundColor: quota === n ? color : "rgba(255,255,255,0.06)",
                   color: quota === n ? "#0a0a0a" : "rgba(255,255,255,0.6)",
@@ -121,14 +121,14 @@ export function CreateHabit({ onCreate }: { onCreate: (habit: NewHabit) => Promi
           </div>
 
           <p className="mt-5 mb-2 text-xs text-neutral-400">Color</p>
-          <div className="flex flex-wrap gap-2">
+          <div className="grid grid-cols-5 gap-2">
             {COLORS.map((c) => (
               <button
                 type="button"
                 key={c}
                 onClick={() => setColor(c)}
                 aria-label={c}
-                className="size-6 rounded-full"
+                className="aspect-square rounded-full"
                 style={{
                   backgroundColor: c,
                   outline: color === c ? `2px solid ${c}` : undefined,

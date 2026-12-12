@@ -62,7 +62,9 @@ npm run format:check
 docker build \
   --build-arg GIT_COMMIT=$(git rev-parse --short HEAD) \
   -t habits .
-docker run --rm -p 3000:3000 -v habits-data:/data habits
+mkdir -p /DATA/AppData/habits
+sudo chown 1000:1000 /DATA/AppData/habits
+docker run --rm -p 3000:3000 -v /DATA/AppData/habits:/data habits
 ```
 
 The commit and build date shown in **Ajustes → Acerca de** are baked at
@@ -99,23 +101,29 @@ On hosts with Podman, the same commands work with `podman` instead of `docker`.
 It is a single file. The path is set by `DATABASE_PATH`.
 
 - **Development**: `./data/habits.db` by default (relative to the repo).
-- **Container**: `/data/habits.db`, inside the `habits-data` volume.
+- **Container**: `/data/habits.db`, bind-mounted from the casaOS app-data
+  directory `/DATA/AppData/habits` (override with `DATA_DIR`).
 
-To find where the volume landed on the host:
-
-```sh
-docker volume inspect habits-data --format '{{.Mountpoint}}'
-```
-
-To view and move it as a normal file, use a **bind mount** instead of a named
-volume:
+The container runs as uid 1000, so the host directory must be writable by it:
 
 ```sh
-mkdir -p "$HOME/habits-data"
-docker run --rm -p 3000:3000 -v "$HOME/habits-data:/data" habits
-# the database ends up at ~/habits-data/habits.db
+mkdir -p /DATA/AppData/habits
+sudo chown 1000:1000 /DATA/AppData/habits
 ```
 
-Before copying or moving it, stop the container: SQLite in WAL mode also has
-`-wal` and `-shm` next to the `.db`. With the container stopped, copy only
-`habits.db`. While hot, use `sqlite3 habits.db ".backup backup.db"`.
+### Move an existing database
+
+Old images used a named volume `habits-data`. With the container stopped, copy
+the file into the bind mount:
+
+```sh
+docker run --rm \
+  -v habits-data:/data \
+  -v /DATA/AppData/habits:/out \
+  alpine cp /data/habits.db /out/
+sudo chown 1000:1000 /DATA/AppData/habits/habits.db
+```
+
+Copy only `habits.db`: in WAL mode the `-wal` and `-shm` files are transient and
+are checkpointed when the database closes cleanly. While hot, use
+`sqlite3 habits.db ".backup backup.db"`.

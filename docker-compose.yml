@@ -11,8 +11,5 @@ services:
       TZ: America/Merida
       DATABASE_PATH: /data/habits.db
     volumes:
-      - habits-data:/data
+      - ${DATA_DIR:-/DATA/AppData/habits}:/data
     restart: unless-stopped
-
-volumes:
-  habits-data:
