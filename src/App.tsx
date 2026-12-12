@@ -5,11 +5,12 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { CreateHabit } from "./CreateHabit";
 import { HabitCard } from "./HabitCard";
 import { HabitDetail } from "./HabitDetail";
+import { Loading } from "./Loading";
 import { Settings } from "./Settings";
 import type { Habit } from "./types";
 
 function habitIdFromPath(): number | null {
-  const match = location.pathname.match(/^\/h\/(\d+)$/);
+  const match = location.pathname.match(/^\/habit\/(\d+)$/);
   return match ? Number(match[1]) : null;
 }
 
@@ -87,7 +88,7 @@ export default function App() {
   }
 
   function openHabit(habit: Habit) {
-    history.pushState({ habit: true }, "", `/h/${habit.id}`);
+    history.pushState({ habit: true }, "", `/habit/${habit.id}`);
     setHabitId(habit.id);
   }
 
@@ -178,7 +179,7 @@ export default function App() {
         )}
 
         {!state ? (
-          <p className="text-sm text-neutral-500">Cargando…</p>
+          <Loading />
         ) : state.habits.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-white/15 p-10 text-center text-sm text-neutral-400">
             Todavía no hay hábitos. Creá el primero.

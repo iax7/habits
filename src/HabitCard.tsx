@@ -113,10 +113,7 @@ export function HabitCard({ habit, days, today, onToggle, onOpen }: Props) {
                   </span>
 
                   {checked ? (
-                    <div
-                      title={day}
-                      className="relative flex size-6 items-center justify-center"
-                    >
+                    <div title={day} className="relative flex size-6 items-center justify-center">
                       <motion.svg
                         initial={{ scale: 0.5, opacity: 0 }}
                         animate={{ scale: 1, opacity: 1 }}

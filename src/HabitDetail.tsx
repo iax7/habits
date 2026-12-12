@@ -18,6 +18,7 @@ import { addDays, mondayOf } from "../shared/date";
 import { getHabit, setCheck, updateHabit } from "./api";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { EditHabit } from "./EditHabit";
+import { Loading } from "./Loading";
 import type { HabitDetail as HabitDetailData } from "./types";
 
 const DAY_LABELS = ["L", "M", "X", "J", "V", "S", "D"];
@@ -115,7 +116,7 @@ export function HabitDetail({ id, onBack, onChanged }: Props) {
       <main className="min-h-dvh bg-neutral-950 text-neutral-100">
         <div className="mx-auto max-w-xl px-4 py-8">
           <ArrowButton onClick={onBack} label="Volver" />
-          <p className="mt-6 text-sm text-neutral-400">{error ?? "Cargando…"}</p>
+          {error ? <p className="mt-6 text-sm text-neutral-400">{error}</p> : <Loading />}
         </div>
       </main>
     );
