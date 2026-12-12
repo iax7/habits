@@ -1,15 +1,31 @@
 import { index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
-export const habits = sqliteTable("habits", {
+export const users = sqliteTable("users", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   name: text("name").notNull(),
-  quota: integer("quota").notNull().default(7),
-  color: text("color"),
+  email: text("email"),
   createdAt: integer("created_at", { mode: "timestamp_ms" })
     .notNull()
     .$defaultFn(() => new Date()),
-  archivedAt: integer("archived_at", { mode: "timestamp_ms" }),
 });
+
+export const habits = sqliteTable(
+  "habits",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    quota: integer("quota").notNull().default(7),
+    color: text("color"),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+    archivedAt: integer("archived_at", { mode: "timestamp_ms" }),
+  },
+  (t) => [index("habits_user_id_idx").on(t.userId)],
+);
 
 export const checks = sqliteTable(
   "checks",

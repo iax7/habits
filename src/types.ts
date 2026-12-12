@@ -1,3 +1,10 @@
+export type User = {
+  id: number;
+  name: string;
+  email: string | null;
+  avatarUrl: string | null;
+};
+
 export type Habit = {
   id: number;
   name: string;

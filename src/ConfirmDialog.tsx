@@ -6,6 +6,7 @@ type Props = {
   confirmLabel?: string;
   cancelLabel?: string;
   confirmDisabled?: boolean;
+  destructive?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
   children?: ReactNode;
@@ -17,6 +18,7 @@ export function ConfirmDialog({
   confirmLabel = "Sí, desmarcar",
   cancelLabel = "Cancelar",
   confirmDisabled = false,
+  destructive = false,
   onConfirm,
   onCancel,
   children,
@@ -56,7 +58,11 @@ export function ConfirmDialog({
           type="button"
           onClick={onConfirm}
           disabled={confirmDisabled}
-          className="rounded-lg bg-white px-3 py-2 text-sm font-medium text-neutral-950 transition hover:bg-neutral-200 disabled:opacity-40"
+          className={`rounded-lg px-3 py-2 text-sm font-medium transition disabled:opacity-40 ${
+            destructive
+              ? "bg-red-600 text-white hover:bg-red-500"
+              : "bg-white text-neutral-950 hover:bg-neutral-200"
+          }`}
         >
           {confirmLabel}
         </button>

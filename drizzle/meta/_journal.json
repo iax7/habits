@@ -8,6 +8,13 @@
       "when": 1796939509975,
       "tag": "0000_glorious_sage",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1797037212285,
+      "tag": "0001_yellow_dagger",
+      "breakpoints": true
     }
   ]
 }

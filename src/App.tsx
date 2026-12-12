@@ -1,13 +1,23 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
-import { createHabit, getHabits, setCheck } from "./api";
+import { createHabit, getHabits, getUsers, setActiveUser, setCheck } from "./api";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { CreateHabit } from "./CreateHabit";
 import { HabitCard } from "./HabitCard";
 import { HabitDetail } from "./HabitDetail";
 import { Loading } from "./Loading";
 import { Settings } from "./Settings";
-import type { Habit } from "./types";
+import type { Habit, User } from "./types";
+import { UserAvatar } from "./UserAvatar";
+import { UserPicker } from "./UserPicker";
+
+const STORAGE_KEY = "habits.userId";
+
+function storedUserId(): number | null {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  const id = raw ? Number(raw) : NaN;
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
 
 function habitIdFromPath(): number | null {
   const match = location.pathname.match(/^\/habit\/(\d+)$/);
@@ -15,10 +25,14 @@ function habitIdFromPath(): number | null {
 }
 
 const settingsOpenFromPath = () => location.pathname === "/settings";
+const usersOpenFromPath = () => location.pathname === "/users";
 
 export default function App() {
   const [habitId, setHabitId] = useState(habitIdFromPath);
   const [settingsOpen, setSettingsOpen] = useState(settingsOpenFromPath);
+  const [usersOpen, setUsersOpen] = useState(usersOpenFromPath);
+  const [users, setUsers] = useState<User[] | null>(null);
+  const [userId, setUserId] = useState<number | null>(null);
   const [state, setState] = useState<{
     today: string;
     days: string[];
@@ -31,12 +45,38 @@ export default function App() {
     const sync = () => {
       setHabitId(habitIdFromPath());
       setSettingsOpen(settingsOpenFromPath());
+      setUsersOpen(usersOpenFromPath());
     };
     addEventListener("popstate", sync);
     return () => removeEventListener("popstate", sync);
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const list = await getUsers();
+        if (cancelled) return;
+        setUsers(list);
+        const stored = storedUserId();
+        const user = stored === null ? undefined : list.find((u) => u.id === stored);
+        if (user) {
+          setActiveUser(user.id);
+          setUserId(user.id);
+        } else {
+          localStorage.removeItem(STORAGE_KEY);
+        }
+      } catch {
+        if (!cancelled) setError("No se pudo cargar. Reintentá.");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const refresh = useCallback(async () => {
+    if (userId === null) return;
     try {
       const res = await getHabits();
       setState({ today: res.today, days: res.days, habits: res.habits });
@@ -44,11 +84,15 @@ export default function App() {
     } catch {
       setError("No se pudo cargar. Reintentá.");
     }
-  }, []);
+  }, [userId]);
 
   useEffect(() => {
+    if (userId === null) {
+      setState(null);
+      return;
+    }
     void refresh();
-  }, [refresh]);
+  }, [userId, refresh]);
 
   async function applyToggle(habit: Habit, currentlyChecked: boolean) {
     if (!state) return;
@@ -115,8 +159,86 @@ export default function App() {
     }
   }
 
+  function openUsers() {
+    history.pushState({ users: true }, "", "/users");
+    setUsersOpen(true);
+  }
+
+  function closeUsers() {
+    if (history.state?.users) {
+      history.back();
+    } else {
+      history.replaceState({}, "", "/");
+      setUsersOpen(false);
+    }
+  }
+
+  function selectUser(user: User) {
+    localStorage.setItem(STORAGE_KEY, String(user.id));
+    setActiveUser(user.id);
+    setUserId(user.id);
+    setState(null);
+    setPendingUnmark(null);
+    if (usersOpen) closeUsers();
+  }
+
+  function handleUserSaved(user: User, isNew: boolean) {
+    setUsers((prev) => {
+      if (!prev) return [user];
+      return isNew ? [...prev, user] : prev.map((u) => (u.id === user.id ? user : u));
+    });
+    if (isNew) selectUser(user);
+  }
+
+  function handleUserDeleted(id: number) {
+    localStorage.removeItem(STORAGE_KEY);
+    setActiveUser(null);
+    setUserId(null);
+    setState(null);
+    setPendingUnmark(null);
+    setUsers((prev) => prev?.filter((u) => u.id !== id) ?? null);
+    closeSettings();
+  }
+
+  if (!users) {
+    return (
+      <main className="min-h-dvh bg-neutral-950 text-neutral-100">
+        <div className="mx-auto max-w-xl px-4 py-8">
+          {error ? <p className="text-sm text-red-300">{error}</p> : <Loading />}
+        </div>
+      </main>
+    );
+  }
+
+  const user = userId === null ? null : (users.find((u) => u.id === userId) ?? null);
+
+  if (!user) {
+    return (
+      <UserPicker users={users} activeId={null} onSelect={selectUser} onSaved={handleUserSaved} />
+    );
+  }
+
+  if (usersOpen) {
+    return (
+      <UserPicker
+        users={users}
+        activeId={user.id}
+        onSelect={selectUser}
+        onSaved={handleUserSaved}
+        onBack={closeUsers}
+      />
+    );
+  }
+
   if (settingsOpen) {
-    return <Settings onBack={closeSettings} onImported={refresh} />;
+    return (
+      <Settings
+        user={user}
+        onBack={closeSettings}
+        onImported={refresh}
+        onDeleted={() => handleUserDeleted(user.id)}
+      />
+    );
   }
 
   if (habitId !== null) {
@@ -132,20 +254,17 @@ export default function App() {
     <main className="min-h-dvh bg-neutral-950 text-neutral-100">
       <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_top,rgba(34,197,94,0.08),transparent_60%)]" />
       <div className="relative mx-auto max-w-xl px-4 py-8">
-        <header className="mb-6 flex items-end justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">Hábitos</h1>
-            <p className="text-sm text-neutral-400">
-              {state ? formatDate(state.today) : "…"}
-              {total > 0 && (
-                <>
-                  {" "}
-                  · {done}/{total} hoy
-                </>
-              )}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
+        <header className="mb-1 flex items-center justify-between gap-4">
+          <button
+            type="button"
+            onClick={openUsers}
+            aria-label="Cambiar de usuario"
+            className="flex min-w-0 items-center gap-3 rounded-full text-left transition hover:opacity-80"
+          >
+            <UserAvatar user={user} />
+            <h1 className="truncate text-2xl font-semibold tracking-tight">{user.name}</h1>
+          </button>
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={openSettings}
@@ -173,6 +292,16 @@ export default function App() {
             />
           </div>
         </header>
+
+        <p className="mb-6 text-sm text-neutral-400">
+          {state ? formatDate(state.today) : "…"}
+          {total > 0 && (
+            <>
+              {" "}
+              · {done}/{total} hoy
+            </>
+          )}
+        </p>
 
         {error && (
           <p className="mb-4 rounded-xl bg-red-500/10 px-4 py-3 text-sm text-red-300">{error}</p>

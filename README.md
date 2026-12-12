@@ -28,17 +28,32 @@ SQLite at `DATABASE_PATH` (default `./data/habits.db`). Migrations live in
 npm run db:generate    # generates drizzle/NNNN_*.sql
 ```
 
+Migrations run automatically on startup. If the existing file does not match
+the expected schema, the server writes a backup next to it
+(`habits.db.backup-<timestamp>`), creates a new empty database and starts. The
+old data stays in the backup file.
+
 ## API
 
-| Method | Route                         | What it does                           |
-| ------ | ----------------------------- | -------------------------------------- |
-| GET    | `/api/health`                 | status                                 |
-| GET    | `/api/habits`                 | `{ today, days, habits[] }`            |
-| GET    | `/api/habits/:id`             | detail with history, streak and record |
-| POST   | `/api/habits`                 | create `{ name, quota?, color? }`      |
-| PATCH  | `/api/habits/:id`             | edit `name/quota/color/archived`       |
-| PUT    | `/api/habits/:id/checks/:day` | mark `YYYY-MM-DD` (idempotent)         |
-| DELETE | `/api/habits/:id/checks/:day` | unmark                                 |
+| Method | Route                                       | What it does                                 |
+| ------ | ------------------------------------------- | -------------------------------------------- |
+| GET    | `/api/health`                               | status                                       |
+| GET    | `/api/users`                                | list users with `avatarUrl`                  |
+| POST   | `/api/users`                                | create `{ name, email? }`                    |
+| PATCH  | `/api/users/:userId`                        | edit `name/email`                            |
+| DELETE | `/api/users/:userId`                        | delete the user with their habits and checks |
+| GET    | `/api/users/:userId/habits`                 | `{ today, days, habits[] }`                  |
+| GET    | `/api/users/:userId/habits/:id`             | detail with history, streak and record       |
+| POST   | `/api/users/:userId/habits`                 | create `{ name, quota?, color? }`            |
+| PATCH  | `/api/users/:userId/habits/:id`             | edit `name/quota/color/archived`             |
+| PUT    | `/api/users/:userId/habits/:id/checks/:day` | mark `YYYY-MM-DD` (idempotent)               |
+| DELETE | `/api/users/:userId/habits/:id/checks/:day` | unmark                                       |
+| GET    | `/api/users/:userId/export`                 | download that user's backup                  |
+| POST   | `/api/users/:userId/import`                 | import a backup into that user               |
+
+Habits belong to one user. Import and export act on the user in the route; the
+backup does not include the user. A user's email is optional and is used only
+to fetch the Gravatar picture.
 
 ## Build
 

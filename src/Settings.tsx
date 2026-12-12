@@ -1,9 +1,10 @@
 import { useRef, useState, type ChangeEvent } from "react";
 import { backupSchema, type Backup } from "../shared/backup";
-import { importBackup } from "./api";
+import { deleteUser, exportUrl, importBackup } from "./api";
 import { buildInfo } from "./build-info";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { ArrowButton } from "./HabitDetail";
+import type { User } from "./types";
 
 const iconProps = {
   viewBox: "0 0 24 24",
@@ -15,17 +16,24 @@ const iconProps = {
 } as const;
 
 export function Settings({
+  user,
   onBack,
   onImported,
+  onDeleted,
 }: {
+  user: User;
   onBack: () => void;
   onImported: () => Promise<void>;
+  onDeleted: () => void;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<Backup | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   async function pickFile(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -73,6 +81,21 @@ export function Settings({
     }
   }
 
+  async function confirmDelete() {
+    if (deleting) return;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await deleteUser(user.id);
+      onDeleted();
+    } catch {
+      setDeleteError("No se pudieron eliminar tus datos. Intentá de nuevo.");
+    } finally {
+      setDeleting(false);
+      setDeleteOpen(false);
+    }
+  }
+
   const recordCount = pending?.habits.reduce((sum, habit) => sum + habit.checks.length, 0) ?? 0;
 
   return (
@@ -93,6 +116,9 @@ export function Settings({
             </svg>
             Datos
           </h2>
+          <p className="mt-1 text-xs text-neutral-500">
+            El backup incluye solo los hábitos de {user.name}.
+          </p>
           <div className="mt-3 grid grid-cols-2 gap-2 border-t border-white/5 pt-3">
             <button
               type="button"
@@ -107,7 +133,7 @@ export function Settings({
               Importar
             </button>
             <a
-              href="/api/export"
+              href={exportUrl(user.id)}
               download
               className="flex items-center justify-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm text-neutral-200 transition hover:border-white/25 hover:bg-white/5"
             >
@@ -130,8 +156,38 @@ export function Settings({
           {result && <p className="mt-3 text-sm text-emerald-400">{result}</p>}
         </section>
 
+        <section className="mt-6 rounded-2xl bg-red-500/10 p-4 ring-1 ring-red-500/30 backdrop-blur">
+          <h2 className="flex items-center gap-2 text-sm font-medium text-red-300">
+            <svg {...iconProps} className="size-4" aria-hidden>
+              <path d="M3 6h18" />
+              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+              <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+              <path d="M10 11v6M14 11v6" />
+            </svg>
+            Eliminar mis datos
+          </h2>
+          <p className="mt-1 text-sm text-neutral-400">
+            Borra a {user.name} con todos sus hábitos y registros. No se puede deshacer.
+          </p>
+          <button
+            type="button"
+            onClick={() => setDeleteOpen(true)}
+            className="mt-3 w-full rounded-lg bg-red-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-red-500"
+          >
+            Eliminar mis datos
+          </button>
+          {deleteError && <p className="mt-3 text-sm text-red-300">{deleteError}</p>}
+        </section>
+
         <section className="mt-6 rounded-2xl bg-neutral-900/60 p-4 ring-1 ring-white/10 backdrop-blur">
-          <h2 className="text-sm font-medium text-neutral-300">Acerca de</h2>
+          <h2 className="flex items-center gap-2 text-sm font-medium text-neutral-300">
+            <svg {...iconProps} className="size-4" aria-hidden>
+              <circle cx="12" cy="12" r="10" />
+              <path d="M12 16v-4" />
+              <path d="M12 8h.01" />
+            </svg>
+            Acerca de
+          </h2>
           <dl className="mt-3 space-y-3 border-t border-white/5 pt-3 text-sm">
             <div className="flex items-baseline justify-between gap-4">
               <dt className="text-neutral-400">Commit</dt>
@@ -173,6 +229,16 @@ export function Settings({
           ))}
         </ul>
       </ConfirmDialog>
+
+      <ConfirmDialog
+        open={deleteOpen}
+        title={`¿Eliminar a "${user.name}" con todos sus hábitos y registros? Esta acción no se puede deshacer.`}
+        confirmLabel="Eliminar"
+        destructive
+        confirmDisabled={deleting}
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => setDeleteOpen(false)}
+      />
     </main>
   );
 }

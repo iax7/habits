@@ -1,0 +1,83 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, test } from "node:test";
+
+const dir = mkdtempSync(join(tmpdir(), "habits-test-"));
+process.env.DATABASE_PATH = join(dir, "test.db");
+
+const { app } = await import("./app.ts");
+
+after(() => rmSync(dir, { recursive: true, force: true }));
+
+async function call(path: string, init?: RequestInit) {
+  const res = await app.request(path, init);
+  return { status: res.status, body: await res.json() };
+}
+
+function post(path: string, body: unknown) {
+  return call(path, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+test("scopes each user's habits and cascades user deletion", async () => {
+  const ana = await post("/api/users", { name: "Ana", email: "Ana@Example.com" });
+  assert.equal(ana.status, 201);
+  assert.match(ana.body.avatarUrl, /^https:\/\/gravatar\.com\/avatar\/[0-9a-f]{32}\?/);
+
+  const beto = await post("/api/users", { name: "Beto", email: "" });
+  assert.equal(beto.status, 201);
+  assert.equal(beto.body.avatarUrl, null);
+
+  const h1 = await post(`/api/users/${ana.body.id}/habits`, {
+    name: "Leer",
+    quota: 3,
+    color: "#22c55e",
+  });
+  const h2 = await post(`/api/users/${beto.body.id}/habits`, {
+    name: "Correr",
+    quota: 7,
+    color: "#3b82f6",
+  });
+  assert.equal(h1.status, 201);
+  assert.equal(h2.status, 201);
+
+  const mark = (userId: number, habitId: number, day: string) =>
+    app.request(`/api/users/${userId}/habits/${habitId}/checks/${day}`, { method: "PUT" });
+  assert.equal((await mark(ana.body.id, h1.body.id, "2026-12-01")).status, 201);
+
+  const anaList = await call(`/api/users/${ana.body.id}/habits`);
+  assert.deepEqual(
+    anaList.body.habits.map((habit: { id: number }) => habit.id),
+    [h1.body.id],
+  );
+
+  const cleared = await call(`/api/users/${ana.body.id}`, {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email: null }),
+  });
+  assert.equal(cleared.body.email, null);
+  assert.equal(cleared.body.avatarUrl, null);
+
+  assert.equal((await app.request(`/api/users/${beto.body.id}/habits/${h1.body.id}`)).status, 404);
+  assert.equal((await mark(beto.body.id, h1.body.id, "2026-12-02")).status, 404);
+
+  const deleted = await call(`/api/users/${ana.body.id}`, { method: "DELETE" });
+  assert.equal(deleted.status, 200);
+
+  const betoList = await call(`/api/users/${beto.body.id}/habits`);
+  assert.deepEqual(
+    betoList.body.habits.map((habit: { id: number }) => habit.id),
+    [h2.body.id],
+  );
+});
+
+test("rejects an invalid email", async () => {
+  const res = await post("/api/users", { name: "Ceci", email: "no-es-correo" });
+  assert.equal(res.status, 400);
+});

@@ -1,9 +1,16 @@
 # Habits
 
-Personal app to mark habits and keep weekly streaks. Single user. Stack
-decisions are in [`docs/adr/0001-stack.md`](docs/adr/0001-stack.md).
+Personal app to mark habits and keep weekly streaks. Several users share one
+installation, each with their own habits. Stack decisions are in
+[`docs/adr/0001-stack.md`](docs/adr/0001-stack.md).
 
 ## Language
+
+**User**:
+A person with a name and an optional email, which exists only to fetch the
+profile picture from Gravatar and is visible only when editing the user. A user
+owns habits and is selected in the app before using it.
+_Avoid_: Account, profile, member
 
 **Habit**:
 Activity the user wants to do several times a week. It has a name, a quota and
@@ -49,7 +56,13 @@ statistics. It replaces deletion.
 _Avoid_: Deleted, inactive
 
 **Backup**:
-A JSON file with every habit —archived included— and the days each was checked.
-It restores or moves the data to another installation. Importing always adds the
-habits as new; it never merges with or replaces existing ones.
+A JSON file with every habit of one user —archived included— and the days each
+was checked. It restores or moves the data to another installation. The user is
+not part of the file. Importing always adds the habits as new to the selected
+user; it never merges with or replaces existing ones.
 _Avoid_: Dump, export file
+
+**User deletion**:
+Removal of a user together with all their habits and checks. It is irreversible
+and clears the selected user on the device.
+_Avoid_: Account deletion, wipe, reset
