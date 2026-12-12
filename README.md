@@ -108,6 +108,14 @@ mise run image
 docker compose up -d
 ```
 
+### CasaOS
+
+`deploy/casaos/docker-compose.yml` is the CasaOS app definition: published on
+port `3060` behind `habits.pi5.lan`, `TZ=America/Merida`, and the data at
+`/DATA/AppData/habits/data`. It assumes the image already exists, so build it
+first with `mise run image`. CasaOS keeps its own copy of the app, so after
+editing it in the UI, copy the result back into that file.
+
 Build **on the device** (arm64 on the Pi) so the image matches its architecture.
 From x86, with qemu registered:
 
@@ -128,7 +136,9 @@ It is a single file. The path is set by `DATABASE_PATH`.
 
 - **Development**: `./data/habits.db` by default (relative to the repo).
 - **Container**: `/data/habits.db`, bind-mounted from the casaOS app-data
-  directory `/DATA/AppData/habits` (override with `DATA_DIR`).
+  directory `/DATA/AppData/habits` (override with `DATA_DIR`). The CasaOS
+  definition mounts `/DATA/AppData/habits/data` instead, so its file is
+  `/DATA/AppData/habits/data/habits.db`.
 
 The container runs as uid 1000, so the host directory must be writable by it:
 

@@ -1,0 +1,82 @@
+# CasaOS app definition for Habits.
+name: habits
+
+services:
+  app:
+    image: habits:latest
+    container_name: habits
+    restart: unless-stopped
+    environment:
+      TZ: $TZ
+    ports:
+      - target: 3000
+        published: 3060
+        protocol: tcp
+    volumes:
+      - type: bind
+        source: /DATA/AppData/habits/data
+        target: /data
+    x-casaos:
+      envs:
+        - container: TZ
+          description:
+            en_US: specify a timezone to use, see this list.
+      ports:
+        - container: "3000"
+          description:
+            en_US: WebUI HTTP Port
+          protocol: tcp
+      volumes:
+        - container: /data
+          description:
+            en_US: Database folder
+    # Keep the limits CasaOS already uses. cpu_shares 10 is a low priority
+    # (default is 1024); memory 268435456 bytes = 256 MB.
+    cpu_shares: 10
+    deploy:
+      resources:
+        limits:
+          memory: "268435456"
+
+x-casaos:
+  main: app
+  id: iax7.habits
+  architectures:
+    - amd64
+    - arm64
+  author: IAX7
+  developer: IAX7
+  category: Productivity
+  icon: https://raw.githubusercontent.com/iax7/habits/refs/heads/master/deploy/casaos/icon.svg
+  screenshot_link:
+    - https://raw.githubusercontent.com/iax7/habits/refs/heads/master/deploy/casaos/screenshot-1.png
+    - https://raw.githubusercontent.com/iax7/habits/refs/heads/master/deploy/casaos/screenshot-2.png
+    - https://raw.githubusercontent.com/iax7/habits/refs/heads/master/deploy/casaos/screenshot-3.png
+  thumbnail: ""
+  tagline:
+    en_US: A minimal self-hosted habit tracker with streaks and heatmaps.
+    es_ES: Un rastreador de hábitos minimalista y autoalojado, con rachas y mapas de calor.
+  description:
+    en_US: |-
+      Habits is a small self-hosted tracker for daily habits, with per-day quotas,
+      weekly streaks, a six-month heatmap, and a monthly calendar to mark past days.
+
+      - Multiple user profiles on one instance
+      - SQLite database, with export and import per user
+      - Installable PWA with light and dark themes
+    es_ES: |-
+      Habits es un rastreador de hábitos diarios autoalojado: cupos por día, rachas
+      semanales, mapa de calor de seis meses y calendario mensual para marcar días pasados.
+
+      - Varios perfiles de usuario en una sola instancia
+      - Base de datos SQLite, con exportación e importación por usuario
+      - PWA instalable con temas claro y oscuro
+  repo: https://github.com/iax7/habits
+  index: /
+  is_uncontrolled: false
+  port_map: "3060"
+  scheme: http
+  store_app_id: habits
+  title:
+    custom: ""
+    en_us: Habits
