@@ -1,14 +1,12 @@
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   Bar,
   BarChart,
   CartesianGrid,
+  ComposedChart,
   LabelList,
-  PolarAngleAxis,
-  RadialBar,
-  RadialBarChart,
-  ReferenceLine,
+  Line,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -44,6 +42,14 @@ const TOOLTIP_STYLE = {
   border: "1px solid rgba(255,255,255,0.1)",
   borderRadius: 8,
   fontSize: 12,
+};
+
+const SLIDE_TRANSITION = { duration: 0.24, ease: "easeOut" } as const;
+// Full-width drag: the outgoing pane and the incoming one sit side by side, never overlapping.
+const SLIDE_VARIANTS = {
+  enter: (dir: number) => ({ x: `${dir * 100}%` }),
+  center: { x: 0 },
+  exit: (dir: number) => ({ x: `${dir * -100}%` }),
 };
 
 const PERIODS = [
@@ -156,12 +162,11 @@ export function HabitDetail({ id, onBack, onChanged }: Props) {
 
   const color = detail.color ?? "#22c55e";
   const monthPct = monthProgress(detail);
-  const weekly = weeklyCounts(detail);
   const weekdays = weekdayPattern(detail);
   const ranked = weekdays.filter((day) => day.count > 0);
   const hardest = [...ranked].sort((a, b) => a.pct - b.pct || b.total - a.total)[0];
   const best = [...ranked].sort((a, b) => b.pct - a.pct || b.count - a.count)[0];
-  const thisWeek = weekly[weekly.length - 1].count;
+  const thisWeek = detail.checkedDays.filter((day) => day >= mondayOf(detail.today)).length;
   return (
     <main className="min-h-dvh bg-neutral-950 text-neutral-100">
       <div
@@ -203,43 +208,6 @@ export function HabitDetail({ id, onBack, onChanged }: Props) {
           <CardTitle>Marcar un día</CardTitle>
           <Calendar detail={detail} color={color} onToggle={toggle} />
         </Card>
-
-        <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
-          <Card>
-            <CardTitle>Últimas 8 semanas</CardTitle>
-            <ResponsiveContainer width="100%" height={150}>
-              <BarChart data={weekly} margin={{ top: 8, right: 4, left: -24, bottom: 0 }}>
-                <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
-                <XAxis dataKey="label" tick={AXIS_TICK} axisLine={false} tickLine={false} />
-                <YAxis
-                  allowDecimals={false}
-                  tick={AXIS_TICK}
-                  axisLine={false}
-                  tickLine={false}
-                  domain={[0, 7]}
-                  ticks={[...new Set([0, detail.quota, 7])]}
-                />
-                <Tooltip
-                  contentStyle={TOOLTIP_STYLE}
-                  labelStyle={{ color: "#e5e5e5" }}
-                  cursor={{ fill: "rgba(255,255,255,0.04)" }}
-                />
-                <ReferenceLine
-                  y={detail.quota}
-                  stroke={color}
-                  strokeDasharray="4 4"
-                  strokeOpacity={0.6}
-                />
-                <Bar dataKey="count" name="días" fill={color} radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </Card>
-
-          <Card className="flex flex-col items-center justify-center">
-            <CardTitle>Esta semana</CardTitle>
-            <WeekRing count={thisWeek} quota={detail.quota} color={color} />
-          </Card>
-        </div>
 
         <Card>
           <CardTitle help="Para cada día de la semana, el % de sus fechas que marcaste desde tu primer check. Si tu cuota es menor a 7, los días de descanso también bajan el número.">
@@ -534,6 +502,7 @@ function Calendar({
   onToggle: (day: string) => void;
 }) {
   const [month, setMonth] = useState(detail.today.slice(0, 7));
+  const [direction, setDirection] = useState(1);
   const checked = useMemo(() => new Set(detail.checkedDays), [detail.checkedDays]);
   const [year, monthNumber] = month.split("-").map(Number);
   const offset = (new Date(`${month}-01T12:00:00Z`).getUTCDay() + 6) % 7;
@@ -548,122 +517,126 @@ function Calendar({
     [detail.checkedDays, month],
   );
 
+  function go(delta: number) {
+    setDirection(delta);
+    setMonth(shiftMonth(month, delta));
+  }
+
+  const canGoNext = month < detail.today.slice(0, 7);
+
   return (
-    <div>
-      <div className="mb-2 flex items-center justify-between">
-        <ArrowButton onClick={() => setMonth(shiftMonth(month, -1))} label="Mes anterior" />
-        <div className="text-center">
-          <p className="text-sm text-neutral-200">{label}</p>
+    <>
+      <div className="mx-auto max-w-sm">
+        <div className="mb-2 flex items-center justify-between">
+          <ArrowButton onClick={() => go(-1)} label="Mes anterior" />
+          <div className="relative flex-1 overflow-hidden text-center">
+            <AnimatePresence initial={false} custom={direction} mode="popLayout">
+              <motion.p
+                key={month}
+                custom={direction}
+                variants={SLIDE_VARIANTS}
+                initial="enter"
+                animate="center"
+                exit="exit"
+                transition={SLIDE_TRANSITION}
+                className="w-full text-sm text-neutral-200"
+              >
+                {label}
+              </motion.p>
+            </AnimatePresence>
+          </div>
+          <ArrowButton
+            onClick={() => go(1)}
+            label="Mes siguiente"
+            direction="right"
+            disabled={!canGoNext}
+          />
         </div>
-        <ArrowButton
-          onClick={() => setMonth(shiftMonth(month, 1))}
-          label="Mes siguiente"
-          direction="right"
-          disabled={month >= detail.today.slice(0, 7)}
-        />
-      </div>
 
-      <div className="grid grid-cols-7 gap-1 text-center text-xs text-neutral-500">
-        {DAY_LABELS.map((label) => (
-          <span key={label}>{label}</span>
-        ))}
-      </div>
-
-      <div className="mt-1 grid grid-cols-7 gap-1">
-        {Array.from({ length: offset }, (_, i) => (
-          <span key={`blank-${i}`} />
-        ))}
-        {Array.from({ length: daysInMonth }, (_, i) => {
-          const day = `${month}-${String(i + 1).padStart(2, "0")}`;
-          const allowed = day <= detail.today;
-          const isChecked = checked.has(day);
-          const col = (offset + i) % 7;
-          const linkedLeft = isChecked && i > 0 && col > 0 && checked.has(addDays(day, -1));
-          const linkedRight =
-            isChecked && i < daysInMonth - 1 && col < 6 && checked.has(addDays(day, 1));
-          const radius = !isChecked
-            ? "rounded-lg"
-            : linkedLeft
-              ? linkedRight
-                ? "rounded-none"
-                : "rounded-l-none rounded-r-full"
-              : linkedRight
-                ? "rounded-l-full rounded-r-none"
-                : "rounded-full";
-          return (
-            <motion.button
-              key={day}
-              type="button"
-              disabled={!allowed}
-              onClick={() => onToggle(day)}
-              whileTap={allowed ? { scale: 0.88 } : undefined}
-              aria-pressed={isChecked}
-              aria-label={day}
-              className={`grid aspect-square place-items-center text-sm tabular-nums transition-colors ${radius} ${
-                isChecked
-                  ? "font-semibold text-neutral-950"
-                  : allowed
-                    ? "text-neutral-100 hover:bg-white/10"
-                    : "text-neutral-500"
-              } ${day === detail.today && !isChecked ? "ring-1 ring-white/30" : ""}`}
-              style={
-                isChecked
-                  ? {
-                      backgroundColor: color,
-                      // Fills the 4px gap (gap-1) to join consecutive days.
-                      boxShadow: linkedRight ? `4px 0 0 0 ${color}` : undefined,
-                    }
-                  : undefined
-              }
+        <div className="relative overflow-hidden">
+          <AnimatePresence initial={false} custom={direction} mode="popLayout">
+            <motion.div
+              key={month}
+              custom={direction}
+              variants={SLIDE_VARIANTS}
+              initial="enter"
+              animate="center"
+              exit="exit"
+              transition={SLIDE_TRANSITION}
+              className="w-full"
             >
-              {i + 1}
-            </motion.button>
-          );
-        })}
+              <div className="grid grid-cols-7 gap-1 text-center text-xs text-neutral-500">
+                {DAY_LABELS.map((label) => (
+                  <span key={label}>{label}</span>
+                ))}
+              </div>
+
+              <div className="mt-1 grid grid-cols-7 gap-1">
+                {Array.from({ length: offset }, (_, i) => (
+                  <span key={`blank-${i}`} />
+                ))}
+                {Array.from({ length: daysInMonth }, (_, i) => {
+                  const day = `${month}-${String(i + 1).padStart(2, "0")}`;
+                  const allowed = day <= detail.today;
+                  const isChecked = checked.has(day);
+                  const col = (offset + i) % 7;
+                  const linkedLeft = isChecked && i > 0 && col > 0 && checked.has(addDays(day, -1));
+                  const linkedRight =
+                    isChecked && i < daysInMonth - 1 && col < 6 && checked.has(addDays(day, 1));
+                  const radius = !isChecked
+                    ? "rounded-lg"
+                    : linkedLeft
+                      ? linkedRight
+                        ? "rounded-none"
+                        : "rounded-l-none rounded-r-full"
+                      : linkedRight
+                        ? "rounded-l-full rounded-r-none"
+                        : "rounded-full";
+                  return (
+                    <motion.button
+                      key={day}
+                      type="button"
+                      disabled={!allowed}
+                      onClick={() => onToggle(day)}
+                      whileTap={allowed ? { scale: 0.88 } : undefined}
+                      aria-pressed={isChecked}
+                      aria-label={day}
+                      className={`grid aspect-square place-items-center text-sm tabular-nums transition-colors ${radius} ${
+                        isChecked
+                          ? "font-semibold text-neutral-950"
+                          : allowed
+                            ? "text-neutral-100 hover:bg-white/10"
+                            : "text-neutral-500"
+                      } ${day === detail.today && !isChecked ? "ring-1 ring-white/30" : ""}`}
+                      style={
+                        isChecked
+                          ? {
+                              backgroundColor: color,
+                              // Fills the 4px gap (gap-1) to join consecutive days.
+                              boxShadow: linkedRight ? `4px 0 0 0 ${color}` : undefined,
+                            }
+                          : undefined
+                      }
+                    >
+                      {i + 1}
+                    </motion.button>
+                  );
+                })}
+              </div>
+            </motion.div>
+          </AnimatePresence>
+        </div>
       </div>
 
       <div className="mt-3 border-t border-white/5 pt-3">
         <p className="text-[10px] tracking-wide text-neutral-500 uppercase">Checks del mes</p>
         <p className="text-sm tabular-nums text-neutral-100">{monthTotal}</p>
       </div>
-    </div>
+    </>
   );
 }
 
-function WeekRing({ count, quota, color }: { count: number; quota: number; color: string }) {
-  const pct = Math.min(count / quota, 1) * 100;
-
-  return (
-    <div className="relative grid place-items-center">
-      <RadialBarChart
-        width={116}
-        height={116}
-        data={[{ value: pct }]}
-        innerRadius="72%"
-        outerRadius="100%"
-        startAngle={90}
-        endAngle={-270}
-      >
-        <PolarAngleAxis type="number" domain={[0, 100]} tick={false} />
-        <RadialBar
-          dataKey="value"
-          fill={color}
-          background={{ fill: "rgba(255,255,255,0.08)" }}
-          cornerRadius={8}
-          isAnimationActive
-        />
-      </RadialBarChart>
-      <div className="absolute text-center">
-        <p className="text-xl font-semibold tabular-nums">
-          {count}
-          <span className="text-sm font-normal text-neutral-400">/{quota}</span>
-        </p>
-      </div>
-    </div>
-  );
-}
-
-type HistoryPoint = { label: string; count: number };
+type HistoryPoint = { label: string; count: number; expected: number };
 
 function HistoryCard({ detail, color }: { detail: HabitDetailData; color: string }) {
   const [period, setPeriod] = useState<Period>("mes");
@@ -675,7 +648,7 @@ function HistoryCard({ detail, color }: { detail: HabitDetailData; color: string
         Historial
       </CardTitle>
       <ResponsiveContainer width="100%" height={180}>
-        <BarChart
+        <ComposedChart
           data={data}
           margin={{ top: 18, right: 4, left: 0, bottom: 0 }}
           barCategoryGap="35%"
@@ -695,12 +668,22 @@ function HistoryCard({ detail, color }: { detail: HabitDetailData; color: string
             labelStyle={{ color: "#e5e5e5" }}
             cursor={{ fill: "rgba(255,255,255,0.04)", stroke: "none" }}
             labelFormatter={(label) => String(label).replace("\n", " ")}
-            formatter={(value) => [value, "checks"]}
           />
-          <Bar dataKey="count" fill={color} radius={[3, 3, 0, 0]} maxBarSize={40}>
+          <Bar dataKey="count" name="hechos" fill={color} radius={[3, 3, 0, 0]} maxBarSize={40}>
             <LabelList dataKey="count" position="top" fill="#d4d4d4" fontSize={9} />
           </Bar>
-        </BarChart>
+          <Line
+            type="monotone"
+            dataKey="expected"
+            name="mínimo"
+            stroke={color}
+            strokeDasharray="4 4"
+            strokeOpacity={0.6}
+            strokeWidth={1.5}
+            dot={false}
+            activeDot={false}
+          />
+        </ComposedChart>
       </ResponsiveContainer>
     </Card>
   );
@@ -807,7 +790,11 @@ function historyPoints(detail: HabitDetailData, period: Period): HistoryPoint[] 
       const label =
         month === previousMonth ? day : `${day}\n${MONTH_LABELS[Number(start.slice(5, 7)) - 1]}`;
       previousMonth = month;
-      return { label, count: checked.filter((day) => day >= start && day <= end).length };
+      return {
+        label,
+        count: checked.filter((day) => day >= start && day <= end).length,
+        expected: expectedCount(detail, start, end),
+      };
     });
   }
 
@@ -817,10 +804,15 @@ function historyPoints(detail: HabitDetailData, period: Period): HistoryPoint[] 
       Array.from({ length: 12 }, (_, i) => {
         const date = new Date(Date.UTC(year, month - 1 - (11 - i), 1));
         const key = date.toISOString().slice(0, 7);
+        const start = `${key}-01`;
+        const end = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0))
+          .toISOString()
+          .slice(0, 10);
         return {
           label: MONTH_LABELS[date.getUTCMonth()],
           year: date.getUTCFullYear(),
           count: checked.filter((day) => day.startsWith(key)).length,
+          expected: expectedCount(detail, start, end),
         };
       }),
     );
@@ -840,6 +832,7 @@ function historyPoints(detail: HabitDetailData, period: Period): HistoryPoint[] 
           label: `T${quarter}`,
           year: quarterYear,
           count: checked.filter((day) => day >= start && day <= end).length,
+          expected: expectedCount(detail, start, end),
         };
       }),
     );
@@ -859,6 +852,7 @@ function historyPoints(detail: HabitDetailData, period: Period): HistoryPoint[] 
           label: `C${index + 1}`,
           year: periodYear,
           count: checked.filter((day) => day >= start && day <= end).length,
+          expected: expectedCount(detail, start, end),
         };
       }),
     );
@@ -870,31 +864,28 @@ function historyPoints(detail: HabitDetailData, period: Period): HistoryPoint[] 
   return years.map((year) => ({
     label: year,
     count: checked.filter((day) => day.startsWith(year)).length,
+    expected: expectedCount(detail, `${year}-01-01`, `${year}-12-31`),
   }));
 }
 
-function withYears(points: { label: string; year: number; count: number }[]): HistoryPoint[] {
-  let previous = 0;
-  return points.map(({ label, year, count }) => {
-    const text = year === previous ? label : `${label}\n${year}`;
-    previous = year;
-    return { label: text, count };
-  });
+function expectedCount(detail: HabitDetailData, start: string, end: string) {
+  const days = (Date.parse(end) - Date.parse(start)) / 86_400_000 + 1;
+  return Math.round(((detail.quota * days) / 7) * 10) / 10;
 }
 
-function weeklyCounts(detail: HabitDetailData) {
-  const checked = new Set(detail.checkedDays);
-  const thisMonday = mondayOf(detail.today);
-
-  return Array.from({ length: 8 }, (_, i) => {
-    const start = addDays(thisMonday, -7 * (7 - i));
-    const end = addDays(start, 6);
-    let count = 0;
-    for (let day = start; day <= end; day = addDays(day, 1)) {
-      if (checked.has(day)) count++;
-    }
-    const month = MONTH_LABELS[Number(start.slice(5, 7)) - 1];
-    return { label: `${Number(start.slice(8, 10))} ${month}`, count };
+function withYears(
+  points: {
+    label: string;
+    year: number;
+    count: number;
+    expected: number;
+  }[],
+): HistoryPoint[] {
+  let previous = 0;
+  return points.map(({ label, year, count, expected }) => {
+    const text = year === previous ? label : `${label}\n${year}`;
+    previous = year;
+    return { label: text, count, expected };
   });
 }
 
