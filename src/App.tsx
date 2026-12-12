@@ -1,9 +1,10 @@
 import { AnimatePresence, motion } from "motion/react";
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ComponentType } from "react";
 import { createHabit, getHabits, getUsers, setActiveUser, setCheck } from "./api";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { CreateHabit } from "./CreateHabit";
 import { HabitCard } from "./HabitCard";
+import { InstallPrompt } from "./InstallPrompt";
 import { LoadError, Loading } from "./Loading";
 import { Settings } from "./Settings";
 import type { Habit, User } from "./types";
@@ -11,7 +12,11 @@ import { UserAvatar } from "./UserAvatar";
 import { UserPicker } from "./UserPicker";
 
 // recharts only lives in HabitDetail, so keep it out of the initial bundle.
-const HabitDetail = lazy(() => import("./HabitDetail").then((m) => ({ default: m.HabitDetail })));
+// Load it right away and mount it directly: going through React.lazy makes the
+// first open wait for Suspense to reveal it, which delayed the data fetch.
+const loadHabitDetail = () => import("./HabitDetail").then((m) => m.HabitDetail);
+
+type HabitDetailView = ComponentType<{ id: number; onBack: () => void; onChanged: () => void }>;
 
 const STORAGE_KEY = "habits.userId";
 
@@ -42,6 +47,17 @@ export default function App() {
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pendingUnmark, setPendingUnmark] = useState<Habit | null>(null);
+  const [HabitDetailView, setHabitDetailView] = useState<HabitDetailView | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void loadHabitDetail().then((component) => {
+      if (!cancelled) setHabitDetailView(() => component);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     const sync = () => {
@@ -248,19 +264,16 @@ export default function App() {
   }
 
   if (habitId !== null) {
-    return (
-      <Suspense
-        fallback={
-          <main className="min-h-dvh bg-neutral-950 text-neutral-100">
-            <div className="mx-auto max-w-xl px-4 py-8">
-              <Loading />
-            </div>
-          </main>
-        }
-      >
-        <HabitDetail id={habitId} onBack={closeHabit} onChanged={refresh} />
-      </Suspense>
-    );
+    if (!HabitDetailView) {
+      return (
+        <main className="min-h-dvh bg-neutral-950 text-neutral-100">
+          <div className="mx-auto max-w-xl px-4 py-8">
+            <Loading />
+          </div>
+        </main>
+      );
+    }
+    return <HabitDetailView id={habitId} onBack={closeHabit} onChanged={refresh} />;
   }
 
   const total = state?.habits.length ?? 0;
@@ -352,6 +365,8 @@ export default function App() {
           </motion.ul>
         )}
       </div>
+
+      <InstallPrompt />
 
       <ConfirmDialog
         open={pendingUnmark !== null}

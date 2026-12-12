@@ -3,6 +3,7 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { zValidator } from "@hono/zod-validator";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { bodyLimit } from "hono/body-limit";
+import { compress } from "hono/compress";
 import { logger } from "hono/logger";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -102,6 +103,8 @@ const checkDaysByHabit = (userId: number) => {
 
 const USER_NOT_FOUND = { error: "user not found" };
 
+// Static JS/CSS ships uncompressed otherwise: ~1 MB of assets, ~275 KB gzipped.
+app.use(compress());
 app.use("/api/*", logger());
 
 app.get("/api/health", (c) => c.json({ ok: true }));
