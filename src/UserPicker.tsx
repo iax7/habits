@@ -10,12 +10,13 @@ type Form = { user: User | null } | null;
 type Props = {
   users: User[];
   activeId: number | null;
+  offline?: boolean;
   onSelect: (user: User) => void;
   onSaved: (user: User, isNew: boolean) => void;
   onBack?: () => void;
 };
 
-export function UserPicker({ users, activeId, onSelect, onSaved, onBack }: Props) {
+export function UserPicker({ users, activeId, offline = false, onSelect, onSaved, onBack }: Props) {
   const [form, setForm] = useState<Form>(null);
 
   return (
@@ -29,6 +30,12 @@ export function UserPicker({ users, activeId, onSelect, onSaved, onBack }: Props
             <p className="text-sm text-neutral-400">Elige un usuario para ver sus hábitos.</p>
           </div>
         </header>
+
+        {offline && (
+          <p className="mt-4 rounded-xl bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+            Sin conexión: puedes elegir un usuario, pero no crear ni editar.
+          </p>
+        )}
 
         {users.length === 0 ? (
           <p className="mt-6 rounded-2xl border border-dashed border-white/15 p-10 text-center text-sm text-neutral-400">
@@ -59,8 +66,9 @@ export function UserPicker({ users, activeId, onSelect, onSaved, onBack }: Props
                   <button
                     type="button"
                     onClick={() => setForm({ user })}
+                    disabled={offline}
                     aria-label={`Editar ${user.name}`}
-                    className="grid size-10 shrink-0 place-items-center rounded-full text-neutral-400 transition hover:bg-white/5 hover:text-neutral-100"
+                    className="grid size-10 shrink-0 place-items-center rounded-full text-neutral-400 transition hover:bg-white/5 hover:text-neutral-100 disabled:opacity-30 disabled:hover:bg-transparent"
                   >
                     <svg
                       viewBox="0 0 24 24"
@@ -84,7 +92,8 @@ export function UserPicker({ users, activeId, onSelect, onSaved, onBack }: Props
         <button
           type="button"
           onClick={() => setForm({ user: null })}
-          className="mt-4 flex w-full items-center justify-center gap-2 rounded-full border border-white/15 px-4 py-2.5 text-sm text-neutral-200 transition hover:bg-white/5"
+          disabled={offline}
+          className="mt-4 flex w-full items-center justify-center gap-2 rounded-full border border-white/15 px-4 py-2.5 text-sm text-neutral-200 transition hover:bg-white/5 disabled:opacity-40 disabled:hover:bg-transparent"
         >
           <svg
             viewBox="0 0 24 24"

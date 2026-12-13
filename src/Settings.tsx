@@ -17,11 +17,13 @@ const iconProps = {
 
 export function Settings({
   user,
+  offline = false,
   onBack,
   onImported,
   onDeleted,
 }: {
   user: User;
+  offline?: boolean;
   onBack: () => void;
   onImported: () => Promise<void>;
   onDeleted: () => void;
@@ -65,6 +67,10 @@ export function Settings({
 
   async function confirmImport() {
     if (!pending || busy) return;
+    if (offline) {
+      setError("Necesitas conexión para importar.");
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -83,6 +89,10 @@ export function Settings({
 
   async function confirmDelete() {
     if (deleting) return;
+    if (offline) {
+      setDeleteError("Necesitas conexión para eliminar tus datos.");
+      return;
+    }
     setDeleting(true);
     setDeleteError(null);
     try {
@@ -107,6 +117,12 @@ export function Settings({
           <h1 className="text-2xl font-semibold tracking-tight">Ajustes</h1>
         </header>
 
+        {offline && (
+          <p className="mt-4 rounded-xl bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+            Sin conexión: importar, exportar y eliminar datos necesitan conexión.
+          </p>
+        )}
+
         <section className="mt-6 rounded-2xl bg-neutral-900/60 p-4 ring-1 ring-white/10 backdrop-blur">
           <h2 className="flex items-center gap-2 text-sm font-medium text-neutral-300">
             <svg {...iconProps} className="size-4" aria-hidden>
@@ -123,7 +139,8 @@ export function Settings({
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="flex items-center justify-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm text-neutral-200 transition hover:border-white/25 hover:bg-white/5"
+              disabled={offline}
+              className="flex items-center justify-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm text-neutral-200 transition hover:border-white/25 hover:bg-white/5 disabled:opacity-40 disabled:hover:border-white/15 disabled:hover:bg-transparent"
             >
               <svg {...iconProps} className="size-4" aria-hidden>
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
@@ -132,18 +149,29 @@ export function Settings({
               </svg>
               Importar
             </button>
-            <a
-              href={exportUrl(user.id)}
-              download
-              className="flex items-center justify-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm text-neutral-200 transition hover:border-white/25 hover:bg-white/5"
-            >
-              <svg {...iconProps} className="size-4" aria-hidden>
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                <path d="m7 10 5 5 5-5" />
-                <path d="M12 15V3" />
-              </svg>
-              Exportar
-            </a>
+            {offline ? (
+              <span className="flex items-center justify-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm text-neutral-200 opacity-40">
+                <svg {...iconProps} className="size-4" aria-hidden>
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <path d="m7 10 5 5 5-5" />
+                  <path d="M12 15V3" />
+                </svg>
+                Exportar
+              </span>
+            ) : (
+              <a
+                href={exportUrl(user.id)}
+                download
+                className="flex items-center justify-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm text-neutral-200 transition hover:border-white/25 hover:bg-white/5"
+              >
+                <svg {...iconProps} className="size-4" aria-hidden>
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <path d="m7 10 5 5 5-5" />
+                  <path d="M12 15V3" />
+                </svg>
+                Exportar
+              </a>
+            )}
           </div>
           <input
             ref={fileRef}
@@ -172,7 +200,8 @@ export function Settings({
           <button
             type="button"
             onClick={() => setDeleteOpen(true)}
-            className="mt-3 w-full rounded-lg bg-red-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-red-500"
+            disabled={offline}
+            className="mt-3 w-full rounded-lg bg-red-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-red-500 disabled:opacity-40 disabled:hover:bg-red-600"
           >
             Eliminar mis datos
           </button>

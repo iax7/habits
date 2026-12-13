@@ -1,11 +1,24 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useState, type ComponentType } from "react";
-import { createHabit, getHabits, getUsers, setActiveUser, setCheck } from "./api";
+import {
+  cachedState,
+  cachedUsers,
+  clearUserState,
+  createHabit,
+  getHabits,
+  getUsers,
+  rememberUsers,
+  setActiveUser,
+  setCheck,
+  status as syncStatus,
+  subscribe,
+  type Status,
+} from "./api";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { CreateHabit } from "./CreateHabit";
 import { HabitCard } from "./HabitCard";
 import { InstallPrompt } from "./InstallPrompt";
-import { LoadError, Loading } from "./Loading";
+import { LoadError, Loading, OfflineEmpty } from "./Loading";
 import { Settings } from "./Settings";
 import type { Habit, User } from "./types";
 import { UserAvatar } from "./UserAvatar";
@@ -48,6 +61,12 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [pendingUnmark, setPendingUnmark] = useState<Habit | null>(null);
   const [HabitDetailView, setHabitDetailView] = useState<HabitDetailView | null>(null);
+  const [status, setStatus] = useState<Status>({
+    offline: !navigator.onLine,
+    syncing: false,
+    pending: 0,
+    error: null,
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -69,48 +88,97 @@ export default function App() {
     return () => removeEventListener("popstate", sync);
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      try {
-        const list = await getUsers();
-        if (cancelled) return;
-        setUsers(list);
-        const stored = storedUserId();
-        const user = stored === null ? undefined : list.find((u) => u.id === stored);
-        if (user) {
-          setActiveUser(user.id);
-          setUserId(user.id);
-        } else {
-          localStorage.removeItem(STORAGE_KEY);
-        }
-      } catch {
-        if (!cancelled) setError("No se pudo cargar. Reintenta.");
+  const loadUsers = useCallback(async () => {
+    const apply = (list: User[]) => {
+      setUsers(list);
+      const stored = storedUserId();
+      const user = stored === null ? undefined : list.find((u) => u.id === stored);
+      if (user) {
+        setActiveUser(user.id);
+        setUserId(user.id);
+      } else {
+        localStorage.removeItem(STORAGE_KEY);
+        setActiveUser(null);
+        setUserId(null);
       }
-    })();
-    return () => {
-      cancelled = true;
     };
+    // Show the known users at once; the request below only refreshes them.
+    const cached = cachedUsers();
+    if (cached) apply(cached);
+    try {
+      const list = await getUsers();
+      apply(list);
+      setError(null);
+    } catch {
+      setError("No se pudo cargar. Reintenta.");
+    }
   }, []);
+
+  useEffect(() => {
+    void loadUsers();
+  }, [loadUsers]);
+
+  useEffect(() => {
+    if (!users) return;
+    rememberUsers(users);
+  }, [users]);
+
+  useEffect(() => {
+    const update = () => setStatus(syncStatus(userId));
+    update();
+    return subscribe(update);
+  }, [userId]);
 
   const refresh = useCallback(async () => {
     if (userId === null) return;
     try {
       const res = await getHabits();
-      setState({ today: res.today, days: res.days, habits: res.habits });
+      setState(res);
       setError(null);
     } catch {
-      setError("No se pudo cargar. Reintenta.");
+      if (!cachedState(userId)) setError("No se pudo cargar. Reintenta.");
     }
   }, [userId]);
+
+  const applyCache = useCallback(() => {
+    if (userId === null) return;
+    const cached = cachedState(userId);
+    if (cached) setState(cached);
+  }, [userId]);
+
+  const onChanged = useCallback(() => {
+    applyCache();
+    void refresh();
+  }, [applyCache, refresh]);
 
   useEffect(() => {
     if (userId === null) {
       setState(null);
       return;
     }
+    setState(cachedState(userId));
     void refresh();
   }, [userId, refresh]);
+
+  useEffect(() => {
+    const onOnline = () => void refresh();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void refresh();
+    };
+    addEventListener("online", onOnline);
+    addEventListener("visibilitychange", onVisible);
+    return () => {
+      removeEventListener("online", onOnline);
+      removeEventListener("visibilitychange", onVisible);
+    };
+  }, [refresh]);
+
+  useEffect(() => {
+    if (userId === null) return;
+    if (!status.offline && status.pending === 0) return;
+    const timer = setInterval(() => void refresh(), 15_000);
+    return () => clearInterval(timer);
+  }, [status.offline, status.pending, userId, refresh]);
 
   async function applyToggle(habit: Habit, currentlyChecked: boolean) {
     if (!state) return;
@@ -198,7 +266,7 @@ export default function App() {
       void refresh();
     } else {
       setUserId(user.id);
-      setState(null);
+      setState(cachedState(user.id));
       setPendingUnmark(null);
     }
     if (usersOpen) closeUsers();
@@ -214,6 +282,7 @@ export default function App() {
 
   function handleUserDeleted(id: number) {
     localStorage.removeItem(STORAGE_KEY);
+    clearUserState(id);
     setActiveUser(null);
     setUserId(null);
     setState(null);
@@ -226,7 +295,16 @@ export default function App() {
     return (
       <main className="min-h-dvh bg-neutral-950 text-neutral-100">
         <div className="mx-auto max-w-xl px-4 py-8">
-          {error ? <LoadError label={error} /> : <Loading />}
+          {status.offline ? (
+            <OfflineEmpty
+              label="Sin conexión y sin usuarios guardados en este dispositivo."
+              onRetry={() => void loadUsers()}
+            />
+          ) : error ? (
+            <LoadError label={error} />
+          ) : (
+            <Loading />
+          )}
         </div>
       </main>
     );
@@ -236,7 +314,13 @@ export default function App() {
 
   if (!user) {
     return (
-      <UserPicker users={users} activeId={null} onSelect={selectUser} onSaved={handleUserSaved} />
+      <UserPicker
+        users={users}
+        activeId={null}
+        offline={status.offline}
+        onSelect={selectUser}
+        onSaved={handleUserSaved}
+      />
     );
   }
 
@@ -245,6 +329,7 @@ export default function App() {
       <UserPicker
         users={users}
         activeId={user.id}
+        offline={status.offline}
         onSelect={selectUser}
         onSaved={handleUserSaved}
         onBack={closeUsers}
@@ -256,6 +341,7 @@ export default function App() {
     return (
       <Settings
         user={user}
+        offline={status.offline}
         onBack={closeSettings}
         onImported={refresh}
         onDeleted={() => handleUserDeleted(user.id)}
@@ -273,13 +359,12 @@ export default function App() {
         </main>
       );
     }
-    return <HabitDetailView id={habitId} onBack={closeHabit} onChanged={refresh} />;
+    return <HabitDetailView id={habitId} onBack={closeHabit} onChanged={onChanged} />;
   }
 
-  const total = state?.habits.length ?? 0;
-  const done = state
-    ? state.habits.filter((habit) => habit.checkedDays.includes(state.today)).length
-    : 0;
+  const habits = state ? state.habits.filter((habit) => habit.archivedAt === null) : [];
+  const total = habits.length;
+  const done = state ? habits.filter((habit) => habit.checkedDays.includes(state.today)).length : 0;
 
   return (
     <main className="min-h-dvh bg-neutral-950 text-neutral-100">
@@ -296,6 +381,18 @@ export default function App() {
             <h1 className="truncate text-2xl font-semibold tracking-tight">{user.name}</h1>
           </button>
           <div className="flex shrink-0 items-center gap-2">
+            {status.offline && (
+              <button
+                type="button"
+                onClick={() => void refresh()}
+                disabled={status.syncing}
+                aria-label="Sin conexión. Reintentar"
+                title="Sin conexión. Reintentar"
+                className="grid size-10 shrink-0 place-items-center rounded-full border border-amber-400/30 text-amber-300 transition hover:bg-amber-400/10 disabled:opacity-50"
+              >
+                <WifiOffIcon className="size-5" />
+              </button>
+            )}
             <button
               type="button"
               onClick={openSettings}
@@ -318,7 +415,8 @@ export default function App() {
             <CreateHabit
               onCreate={async (habit) => {
                 await createHabit(habit);
-                await refresh();
+                applyCache();
+                void refresh();
               }}
             />
           </div>
@@ -334,24 +432,48 @@ export default function App() {
           )}
         </p>
 
+        {status.offline && (
+          <p className="mb-4 rounded-xl bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+            Sin conexión
+            {status.pending > 0 &&
+              ` · ${status.pending} ${status.pending === 1 ? "cambio pendiente" : "cambios pendientes"}`}
+            . Se enviarán al recuperar la conexión.
+          </p>
+        )}
+        {!status.offline && status.pending > 0 && (
+          <p className="mb-4 rounded-xl bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
+            {status.syncing ? "Sincronizando" : "Pendiente de enviar"} {status.pending}{" "}
+            {status.pending === 1 ? "cambio" : "cambios"}…
+          </p>
+        )}
+        {status.error && (
+          <p className="mb-4 rounded-xl bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+            {status.error}
+          </p>
+        )}
         {error && state && (
           <p className="mb-4 rounded-xl bg-red-500/10 px-4 py-3 text-sm text-red-300">{error}</p>
         )}
 
         {!state ? (
-          error ? (
+          status.offline ? (
+            <OfflineEmpty
+              label="Sin conexión y sin datos guardados para este usuario."
+              onRetry={() => void refresh()}
+            />
+          ) : error ? (
             <LoadError />
           ) : (
             <Loading />
           )
-        ) : state.habits.length === 0 ? (
+        ) : habits.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-white/15 p-10 text-center text-sm text-neutral-400">
             Todavía no hay hábitos. Crea el primero.
           </div>
         ) : (
           <motion.ul layout className="space-y-3">
             <AnimatePresence initial={false}>
-              {state.habits.map((habit) => (
+              {habits.map((habit) => (
                 <HabitCard
                   key={habit.id}
                   habit={habit}
@@ -379,6 +501,29 @@ export default function App() {
         }}
       />
     </main>
+  );
+}
+
+function WifiOffIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M12 20h.01" />
+      <path d="M8.5 16.429a5 5 0 0 1 7 0" />
+      <path d="M5 12.859a10 10 0 0 1 5.17-2.69" />
+      <path d="M19 12.859a10 10 0 0 0-2.007-1.523" />
+      <path d="M2 8.82a15 15 0 0 1 4.177-2.643" />
+      <path d="M22 8.82a15 15 0 0 0-11.288-3.764" />
+      <path d="m2 2 20 20" />
+    </svg>
   );
 }
 

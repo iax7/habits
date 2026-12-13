@@ -1,4 +1,4 @@
-import { addDays, mondayOf } from "../shared/date.ts";
+import { addDays, mondayOf } from "./date.ts";
 
 function bucketByWeek(checkDays: string[]) {
   const byWeek = new Map<string, number>();

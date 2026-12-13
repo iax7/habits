@@ -1,5 +1,8 @@
 # Stack: React + Vite + Hono + SQLite on a Docker container
 
+> Offline support was added later; see [0003](0003-offline-sync.md). The
+> "no offline queue" decision below is superseded.
+
 Personal single-user habit tracker: responsive web, heavily animated check-in,
 and a statistics dashboard. Data looks the same on desktop and mobile. It is
 hosted locally on casaOS from a Docker image.

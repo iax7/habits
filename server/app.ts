@@ -11,7 +11,7 @@ import { db } from "./db/index.ts";
 import { checks, habits, users } from "./db/schema.ts";
 import { dayInTZ, addDays, mondayOf, weekDays } from "../shared/date.ts";
 import { backupSchema, type Backup } from "../shared/backup.ts";
-import { computeBestStreak, computeStreak } from "./streak.ts";
+import { computeBestStreak, computeStreak } from "../shared/streak.ts";
 
 export const app = new Hono();
 
@@ -45,6 +45,7 @@ const patchUser = z
   .refine((body) => Object.keys(body).length > 0, { message: "empty body" });
 
 const createHabit = z.object({
+  id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
   name: z.string().trim().min(1).max(80),
   quota: z.number().int().min(1).max(7).default(7),
   color: z
@@ -188,6 +189,17 @@ app.post(
     const { userId } = c.req.valid("param");
     if (!userExists(userId)) return c.json(USER_NOT_FOUND, 404);
     const body = c.req.valid("json");
+
+    // A client-created habit keeps the id it was given offline, so replaying the
+    // same create is harmless and returns the row already stored.
+    if (body.id !== undefined) {
+      const existing = db.select().from(habits).where(eq(habits.id, body.id)).get();
+      if (existing) {
+        if (existing.userId !== userId) return c.json({ error: "id en uso" }, 409);
+        return c.json(existing);
+      }
+    }
+
     const row = db
       .insert(habits)
       .values({ ...body, userId })
@@ -196,6 +208,27 @@ app.post(
     return c.json(row, 201);
   },
 );
+
+app.get("/api/users/:userId/state", zValidator("param", userParam), (c) => {
+  const { userId } = c.req.valid("param");
+  if (!userExists(userId)) return c.json(USER_NOT_FOUND, 404);
+
+  const rows = db
+    .select()
+    .from(habits)
+    .where(eq(habits.userId, userId))
+    .orderBy(asc(habits.id))
+    .all();
+
+  const days = checkDaysByHabit(userId);
+
+  return c.json({
+    habits: rows.map((habit) => ({
+      ...habit,
+      checkedDays: [...(days.get(habit.id) ?? [])].sort(),
+    })),
+  });
+});
 
 app.get("/api/users/:userId/habits/:id", zValidator("param", idParam), (c) => {
   const { userId, id } = c.req.valid("param");

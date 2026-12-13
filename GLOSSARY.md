@@ -27,9 +27,32 @@ The mark that a habit was done on a specific day. It is binary —it either exis
 or not— and there is at most one per habit and day.
 _Avoid_: Entry, log, completion, tick
 
+**Local copy**:
+The habits and checks of one user stored on the device, together with the
+changes the server has not confirmed yet. It is what the app reads and writes
+without a connection.
+_Avoid_: Cache, offline database
+
+**Pending change**:
+A local modification the server has not confirmed. Only the final desired state
+is kept —the last value of a day, the last fields of a habit— not each
+intermediate step.
+_Avoid_: Queue, outbox, dirty record
+
+**Sync**:
+Sending pending changes to the server and bringing back the server's state. The
+server remains the source of truth.
+_Avoid_: Push, pull, upload
+
+**Offline**:
+The state in which the server cannot be reached. The app works from the local
+copy and sends pending changes when the connection returns.
+_Avoid_: Disconnected, local mode, standalone
+
 **Day**:
-The calendar date in the server timezone (UTC by default), in `YYYY-MM-DD`
-format. It is the unit that groups checks.
+The calendar date in the user's timezone, in `YYYY-MM-DD` format. It is the
+unit that groups checks. The server stores the date as a string; a device
+without a connection uses its own clock.
 _Avoid_: Timestamp, instant
 
 **Week**:

@@ -1,5 +1,22 @@
 import type { Backup } from "../shared/backup";
-import type { Habit, HabitDetail, HabitsResponse, User } from "./types";
+import {
+  OfflineError,
+  cachedState,
+  cachedUsers,
+  clearUserState,
+  createLocalHabit,
+  deleteLocalHabit,
+  loadDetail,
+  loadState,
+  loadUsers,
+  rememberUsers,
+  saveHabit,
+  status,
+  subscribe,
+  toggleCheck,
+  type Status,
+} from "./offline";
+import type { HabitDetail, HabitsResponse, User } from "./types";
 
 let activeUserId: number | null = null;
 
@@ -7,17 +24,20 @@ export function setActiveUser(id: number | null) {
   activeUserId = id;
 }
 
-function habitsPath(suffix = ""): string {
+function uid(): number {
   if (activeUserId === null) throw new Error("no active user");
-  return `/api/users/${activeUserId}/habits${suffix}`;
+  return activeUserId;
 }
 
+export { OfflineError, cachedState, cachedUsers, clearUserState, rememberUsers, status, subscribe };
+export type { Status };
+
 async function json<T>(res: Response): Promise<T> {
-  if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
+  if (!res.ok) throw new OfflineError(`${res.status} ${await res.text()}`, res.status);
   return res.json() as Promise<T>;
 }
 
-export const getUsers = () => fetch("/api/users").then(json<User[]>);
+export const getUsers = () => loadUsers();
 
 export const createUser = (body: { name: string; email: string | null }) =>
   fetch("/api/users", {
@@ -34,48 +54,53 @@ export const updateUser = (id: number, body: { name: string; email: string | nul
   }).then(json<User>);
 
 export const deleteUser = (id: number) =>
-  fetch(`/api/users/${id}`, { method: "DELETE" }).then(json<{ ok: boolean }>);
+  fetch(`/api/users/${id}`, { method: "DELETE" })
+    .then(json<{ ok: boolean }>)
+    .then((res) => {
+      clearUserState(id);
+      return res;
+    });
 
 export const exportUrl = (userId: number) => `/api/users/${userId}/export`;
 
-export const getHabits = () => fetch(habitsPath()).then(json<HabitsResponse>);
+export const getHabits = () => loadState(uid());
 
-export const getHabit = (id: number) => fetch(habitsPath(`/${id}`)).then(json<HabitDetail>);
+export const getHabit = (id: number) => loadDetail(uid(), id);
 
-export const updateHabit = (id: number, body: { name: string; quota: number; color: string }) =>
-  fetch(habitsPath(`/${id}`), {
-    method: "PATCH",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-  }).then(json<Habit>);
+export async function updateHabit(
+  id: number,
+  body: { name: string; quota: number; color: string },
+): Promise<void> {
+  saveHabit(uid(), id, body);
+}
 
-export const setArchived = (id: number, archived: boolean) =>
-  fetch(habitsPath(`/${id}`), {
-    method: "PATCH",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ archived }),
-  }).then(json<Habit>);
+export async function setArchived(id: number, archived: boolean): Promise<void> {
+  saveHabit(uid(), id, { archived });
+}
 
-export const deleteHabit = (id: number) =>
-  fetch(habitsPath(`/${id}`), { method: "DELETE" }).then(json<{ ok: boolean }>);
+export async function deleteHabit(id: number): Promise<void> {
+  deleteLocalHabit(uid(), id);
+}
 
-export const createHabit = (body: { name: string; quota: number; color: string }) =>
-  fetch(habitsPath(), {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-  }).then(json<Habit>);
+export async function createHabit(body: {
+  name: string;
+  quota: number;
+  color: string;
+}): Promise<number> {
+  return createLocalHabit(uid(), body);
+}
 
-export const setCheck = (id: number, day: string, on: boolean) =>
-  fetch(habitsPath(`/${id}/checks/${day}`), { method: on ? "PUT" : "DELETE" }).then(
-    json<{ ok: boolean }>,
-  );
+export async function setCheck(id: number, day: string, on: boolean): Promise<void> {
+  toggleCheck(uid(), id, day, on);
+}
 
-export const importBackup = (backup: Backup) => {
-  if (activeUserId === null) throw new Error("no active user");
-  return fetch(`/api/users/${activeUserId}/import`, {
+export async function importBackup(backup: Backup) {
+  if (!navigator.onLine) throw new OfflineError("Sin conexión");
+  return fetch(`/api/users/${uid()}/import`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(backup),
   }).then(json<{ habits: number; checks: number }>);
-};
+}
+
+export type { HabitDetail, HabitsResponse };

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { addDays, mondayOf, weekDays } from "../shared/date.ts";
-import { computeBestStreak, computeStreak } from "./streak.ts";
+import { computeBestStreak, computeStreak } from "../shared/streak.ts";
 
 const TODAY = "2026-12-10"; // Thursday
 const MON = "2026-12-07";

@@ -103,3 +103,23 @@ test("rejects an invalid email", async () => {
   const res = await post("/api/users", { name: "Ceci", email: "no-es-correo" });
   assert.equal(res.status, 400);
 });
+
+test("keeps a client id, replays the create and returns the whole state", async () => {
+  const user = await post("/api/users", { name: "Eli" });
+  const base = `/api/users/${user.body.id}/habits`;
+  const id = 1799999999999001;
+
+  const first = await post(base, { id, name: "Caminar", quota: 4, color: "#22c55e" });
+  assert.equal(first.status, 201);
+  assert.equal(first.body.id, id);
+
+  const replay = await post(base, { id, name: "Caminar", quota: 4, color: "#22c55e" });
+  assert.equal(replay.status, 200);
+  assert.equal(replay.body.id, id);
+
+  await app.request(`${base}/${id}/checks/2026-12-01`, { method: "PUT" });
+  const state = await call(`/api/users/${user.body.id}/state`);
+  assert.equal(state.body.habits.length, 1);
+  assert.equal(state.body.habits[0].id, id);
+  assert.deepEqual(state.body.habits[0].checkedDays, ["2026-12-01"]);
+});

@@ -52,3 +52,47 @@ export function LoadError({ label = "No se pudo cargar. Reintenta." }: { label?:
     </div>
   );
 }
+
+export function OfflineEmpty({
+  label = "Sin conexión y sin datos guardados en este dispositivo.",
+  hint = "Conéctate una vez para empezar. Tus datos no se pierden.",
+  onRetry,
+}: {
+  label?: string;
+  hint?: string;
+  onRetry?: () => void;
+}) {
+  return (
+    <div role="alert" className="flex flex-col items-center justify-center gap-4 py-24 text-center">
+      <svg
+        className="size-10 text-amber-400"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M12 20h.01" />
+        <path d="M8.5 16.429a5 5 0 0 1 7 0" />
+        <path d="M5 12.859a10 10 0 0 1 5.17-2.69" />
+        <path d="M19 12.859a10 10 0 0 0-2.007-1.523" />
+        <path d="M2 8.82a15 15 0 0 1 4.177-2.643" />
+        <path d="M22 8.82a15 15 0 0 0-11.288-3.764" />
+        <path d="m2 2 20 20" />
+      </svg>
+      <p className="text-lg font-medium text-neutral-200">{label}</p>
+      <p className="max-w-sm text-sm leading-relaxed text-neutral-400">{hint}</p>
+      {onRetry && (
+        <button
+          type="button"
+          onClick={onRetry}
+          className="rounded-full border border-white/15 px-4 py-2 text-sm text-neutral-200 transition hover:bg-white/5"
+        >
+          Reintentar
+        </button>
+      )}
+    </div>
+  );
+}

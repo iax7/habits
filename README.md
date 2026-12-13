@@ -56,6 +56,7 @@ old data stays in the backup file.
 | PATCH  | `/api/users/:userId`                        | edit `name/email`                            |
 | DELETE | `/api/users/:userId`                        | delete the user with their habits and checks |
 | GET    | `/api/users/:userId/habits`                 | `{ today, days, habits[] }`                  |
+| GET    | `/api/users/:userId/state`                  | every habit with all its checks (for sync)   |
 | GET    | `/api/users/:userId/habits/:id`             | detail with history, streak and record       |
 | POST   | `/api/users/:userId/habits`                 | create `{ name, quota?, color? }`            |
 | PATCH  | `/api/users/:userId/habits/:id`             | edit `name/quota/color/archived`             |
@@ -69,6 +70,19 @@ Habits belong to one user. Import and export act on the user in the route; the
 backup does not include the user. A user's email is optional and is used only
 to fetch the Gravatar picture.
 
+## Offline
+
+The app keeps a local copy of the selected user's habits and checks in
+`localStorage`. Without a connection it reads and writes that copy: marking,
+creating, editing, archiving and deleting habits all work. When the server is
+reachable again it sends the pending changes and then pulls
+`/api/users/:userId/state`; the server remains the source of truth. Users,
+import and export need a connection. The broken-wifi icon next to **Ajustes**
+retries the connection, and the banner shows how many changes are pending.
+Creating a habit offline uses an id generated on the device, which the server
+accepts. The decision and its limits are in
+[`docs/adr/0003-offline-sync.md`](docs/adr/0003-offline-sync.md).
+
 ## Build
 
 ```sh
@@ -79,7 +93,7 @@ npm start        # serves dist + API on :3000
 ## Lint and formatting (Oxc)
 
 ```sh
-npm test          # weekly streaks
+npm test          # server, shared and client tests
 npm run lint      # oxlint
 npm run format    # oxfmt (writes)
 npm run format:check
