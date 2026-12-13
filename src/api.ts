@@ -63,7 +63,7 @@ export const deleteUser = (id: number) =>
 
 export const exportUrl = (userId: number) => `/api/users/${userId}/export`;
 
-export const getHabits = () => loadState(uid());
+export const getHabits = (force = false) => loadState(uid(), force);
 
 export const getHabit = (id: number) => loadDetail(uid(), id);
 

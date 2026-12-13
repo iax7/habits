@@ -194,15 +194,15 @@ export async function loadUsers(): Promise<User[]> {
   }
 }
 
-export async function loadState(userId: number): Promise<HabitsResponse> {
+export async function loadState(userId: number, force = false): Promise<HabitsResponse> {
   const cached = cachedState(userId);
-  if (!navigator.onLine) {
+  if (!navigator.onLine && !force) {
     offline = true;
     emit();
     if (cached) return cached;
     throw new OfflineError("Sin conexión");
   }
-  const synced = await sync(userId);
+  const synced = await sync(userId, false, force);
   const after = cachedState(userId);
   if (after) return after;
   if (!synced) throw new OfflineError("Sin conexión");
@@ -283,23 +283,23 @@ function schedule(userId: number) {
 
 // ---- sync ----------------------------------------------------------------------
 
-export function sync(userId: number, follow = false): Promise<boolean> {
+export function sync(userId: number, follow = false, force = false): Promise<boolean> {
   const current = inFlight.get(userId);
   if (current) {
     // A local change arrived while this push was in flight: send again when it ends.
     if (follow) again.add(userId);
     return current;
   }
-  const promise = runSync(userId).finally(() => {
+  const promise = runSync(userId, force).finally(() => {
     inFlight.delete(userId);
-    if (again.delete(userId)) void sync(userId, true);
+    if (again.delete(userId)) void sync(userId, true, force);
   });
   inFlight.set(userId, promise);
   return promise;
 }
 
-async function runSync(userId: number): Promise<boolean> {
-  if (!navigator.onLine) {
+async function runSync(userId: number, force = false): Promise<boolean> {
+  if (!navigator.onLine && !force) {
     offline = true;
     emit();
     return false;

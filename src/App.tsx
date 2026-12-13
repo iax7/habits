@@ -129,16 +129,19 @@ export default function App() {
     return subscribe(update);
   }, [userId]);
 
-  const refresh = useCallback(async () => {
-    if (userId === null) return;
-    try {
-      const res = await getHabits();
-      setState(res);
-      setError(null);
-    } catch {
-      if (!cachedState(userId)) setError("No se pudo cargar. Reintenta.");
-    }
-  }, [userId]);
+  const refresh = useCallback(
+    async (force = false) => {
+      if (userId === null) return;
+      try {
+        const res = await getHabits(force);
+        setState(res);
+        setError(null);
+      } catch {
+        if (!cachedState(userId)) setError("No se pudo cargar. Reintenta.");
+      }
+    },
+    [userId],
+  );
 
   const applyCache = useCallback(() => {
     if (userId === null) return;
@@ -165,20 +168,19 @@ export default function App() {
     const onVisible = () => {
       if (document.visibilityState === "visible") void refresh();
     };
+    const onFocus = () => void refresh();
+    const onPageShow = () => void refresh();
     addEventListener("online", onOnline);
-    addEventListener("visibilitychange", onVisible);
+    document.addEventListener("visibilitychange", onVisible);
+    addEventListener("focus", onFocus);
+    addEventListener("pageshow", onPageShow);
     return () => {
       removeEventListener("online", onOnline);
-      removeEventListener("visibilitychange", onVisible);
+      document.removeEventListener("visibilitychange", onVisible);
+      removeEventListener("focus", onFocus);
+      removeEventListener("pageshow", onPageShow);
     };
   }, [refresh]);
-
-  useEffect(() => {
-    if (userId === null) return;
-    if (!status.offline && status.pending === 0) return;
-    const timer = setInterval(() => void refresh(), 15_000);
-    return () => clearInterval(timer);
-  }, [status.offline, status.pending, userId, refresh]);
 
   async function applyToggle(habit: Habit, currentlyChecked: boolean) {
     if (!state) return;
@@ -384,7 +386,7 @@ export default function App() {
             {status.offline && (
               <button
                 type="button"
-                onClick={() => void refresh()}
+                onClick={() => void refresh(true)}
                 disabled={status.syncing}
                 aria-label="Sin conexión. Reintentar"
                 title="Sin conexión. Reintentar"
