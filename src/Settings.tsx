@@ -261,7 +261,16 @@ export function Settings({
             </div>
             <div className="flex items-baseline justify-between gap-4">
               <dt className="text-neutral-400">{t("settings.commit")}</dt>
-              <dd className="font-mono text-neutral-200">{buildInfo.commit}</dd>
+              <dd className="font-mono text-neutral-200">
+                <a
+                  href="https://github.com/iax7/habits"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="underline decoration-white/20 underline-offset-4 hover:text-emerald-300"
+                >
+                  {buildInfo.commit}
+                </a>
+              </dd>
             </div>
             <div className="flex items-baseline justify-between gap-4">
               <dt className="text-neutral-400">{t("settings.built")}</dt>
