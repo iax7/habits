@@ -1,6 +1,7 @@
-import { AnimatePresence, motion } from "motion/react";
-import { useCallback, useEffect, useState, type ComponentType } from "react";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { useCallback, useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { AnimatedNumber } from "./AnimatedNumber";
 import {
   cachedState,
   cachedUsers,
@@ -15,9 +16,11 @@ import {
   subscribe,
   type Status,
 } from "./api";
+import { celebrateAll } from "./celebrate";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { CreateHabit } from "./CreateHabit";
 import { formatWeekdayDay } from "./dates";
+import { EmptyState } from "./EmptyState";
 import { HabitCard } from "./HabitCard";
 import { InstallPrompt } from "./InstallPrompt";
 import { LoadError, Loading, OfflineEmpty } from "./Loading";
@@ -49,11 +52,18 @@ function habitIdFromPath(): number | null {
 const settingsOpenFromPath = () => location.pathname === "/settings";
 const usersOpenFromPath = () => location.pathname === "/users";
 
+const PAGE_VARIANTS = {
+  enter: (direction: number) => ({ x: direction >= 0 ? "100%" : "-100%" }),
+  center: { x: 0 },
+  exit: (direction: number) => ({ x: direction >= 0 ? "-24%" : "24%" }),
+};
+
 export default function App() {
   const { t, i18n } = useTranslation();
   const [habitId, setHabitId] = useState(habitIdFromPath);
   const [settingsOpen, setSettingsOpen] = useState(settingsOpenFromPath);
   const [usersOpen, setUsersOpen] = useState(usersOpenFromPath);
+  const [direction, setDirection] = useState(1);
   const [users, setUsers] = useState<User[] | null>(null);
   const [userId, setUserId] = useState<number | null>(null);
   const [state, setState] = useState<{
@@ -83,9 +93,13 @@ export default function App() {
 
   useEffect(() => {
     const sync = () => {
-      setHabitId(habitIdFromPath());
-      setSettingsOpen(settingsOpenFromPath());
-      setUsersOpen(usersOpenFromPath());
+      const habit = habitIdFromPath();
+      const settings = settingsOpenFromPath();
+      const users = usersOpenFromPath();
+      setHabitId(habit);
+      setSettingsOpen(settings);
+      setUsersOpen(users);
+      setDirection(habit !== null || settings || users ? 1 : -1);
     };
     addEventListener("popstate", sync);
     return () => removeEventListener("popstate", sync);
@@ -189,6 +203,13 @@ export default function App() {
     if (!state) return;
     const { today } = state;
 
+    if (!currentlyChecked) {
+      const active = state.habits.filter((h) => h.archivedAt === null);
+      if (active.every((h) => h.id === habit.id || h.checkedDays.includes(today))) {
+        celebrateAll(habit.color ?? "#22c55e");
+      }
+    }
+
     setState(
       (prev) =>
         prev && {
@@ -223,11 +244,13 @@ export default function App() {
   }
 
   function openHabit(habit: Habit) {
+    setDirection(1);
     history.pushState({ habit: true }, "", `/habit/${habit.id}`);
     setHabitId(habit.id);
   }
 
   function closeHabit() {
+    setDirection(-1);
     if (history.state?.habit) {
       history.back();
     } else {
@@ -237,11 +260,13 @@ export default function App() {
   }
 
   function openSettings() {
+    setDirection(1);
     history.pushState({ settings: true }, "", "/settings");
     setSettingsOpen(true);
   }
 
   function closeSettings() {
+    setDirection(-1);
     if (history.state?.settings) {
       history.back();
     } else {
@@ -251,11 +276,13 @@ export default function App() {
   }
 
   function openUsers() {
+    setDirection(1);
     history.pushState({ users: true }, "", "/users");
     setUsersOpen(true);
   }
 
   function closeUsers() {
+    setDirection(-1);
     if (history.state?.users) {
       history.back();
     } else {
@@ -296,8 +323,17 @@ export default function App() {
     closeSettings();
   }
 
+  const user = users
+    ? userId === null
+      ? null
+      : (users.find((u) => u.id === userId) ?? null)
+    : null;
+  let screenKey: string;
+  let screen: ReactNode;
+
   if (!users) {
-    return (
+    screenKey = "boot";
+    screen = (
       <main className="min-h-dvh bg-neutral-950 text-neutral-100">
         <div className="mx-auto max-w-xl px-4 py-8">
           {status.offline ? (
@@ -310,12 +346,9 @@ export default function App() {
         </div>
       </main>
     );
-  }
-
-  const user = userId === null ? null : (users.find((u) => u.id === userId) ?? null);
-
-  if (!user) {
-    return (
+  } else if (!user) {
+    screenKey = "users";
+    screen = (
       <UserPicker
         users={users}
         activeId={null}
@@ -324,10 +357,9 @@ export default function App() {
         onSaved={handleUserSaved}
       />
     );
-  }
-
-  if (usersOpen) {
-    return (
+  } else if (usersOpen) {
+    screenKey = "users-open";
+    screen = (
       <UserPicker
         users={users}
         activeId={user.id}
@@ -337,10 +369,9 @@ export default function App() {
         onBack={closeUsers}
       />
     );
-  }
-
-  if (settingsOpen) {
-    return (
+  } else if (settingsOpen) {
+    screenKey = "settings";
+    screen = (
       <Settings
         user={user}
         offline={status.offline}
@@ -349,158 +380,277 @@ export default function App() {
         onDeleted={() => handleUserDeleted(user.id)}
       />
     );
-  }
+  } else if (habitId !== null) {
+    screenKey = `habit-${habitId}`;
+    screen = !HabitDetailView ? (
+      <main className="min-h-dvh bg-neutral-950 text-neutral-100">
+        <div className="mx-auto max-w-xl px-4 py-8">
+          <Loading />
+        </div>
+      </main>
+    ) : (
+      <HabitDetailView id={habitId} onBack={closeHabit} onChanged={onChanged} />
+    );
+  } else {
+    screenKey = "list";
+    const habits = state ? state.habits.filter((habit) => habit.archivedAt === null) : [];
+    const total = habits.length;
+    const done = state
+      ? habits.filter((habit) => habit.checkedDays.includes(state.today)).length
+      : 0;
 
-  if (habitId !== null) {
-    if (!HabitDetailView) {
-      return (
-        <main className="min-h-dvh bg-neutral-950 text-neutral-100">
-          <div className="mx-auto max-w-xl px-4 py-8">
-            <Loading />
-          </div>
-        </main>
-      );
-    }
-    return <HabitDetailView id={habitId} onBack={closeHabit} onChanged={onChanged} />;
-  }
-
-  const habits = state ? state.habits.filter((habit) => habit.archivedAt === null) : [];
-  const total = habits.length;
-  const done = state ? habits.filter((habit) => habit.checkedDays.includes(state.today)).length : 0;
-
-  return (
-    <main className="min-h-dvh bg-neutral-950 text-neutral-100">
-      <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_top,rgba(34,197,94,0.08),transparent_60%)]" />
-      <div className="relative mx-auto max-w-xl px-4 py-8">
-        <header className="mb-1 flex items-center justify-between gap-4">
-          <button
-            type="button"
-            onClick={openUsers}
-            aria-label={t("app.changeUser")}
-            className="flex min-w-0 items-center gap-3 rounded-full text-left transition hover:opacity-80"
-          >
-            <UserAvatar user={user} />
-            <h1 className="truncate text-2xl font-semibold tracking-tight">{user.name}</h1>
-          </button>
-          <div className="flex shrink-0 items-center gap-2">
-            {status.offline && (
-              <button
-                type="button"
-                onClick={() => void refresh(true)}
-                disabled={status.syncing}
-                aria-label={t("status.offlineRetry")}
-                title={t("status.offlineRetry")}
-                className="grid size-10 shrink-0 place-items-center rounded-full border border-amber-400/30 text-amber-300 transition hover:bg-amber-400/10 disabled:opacity-50"
-              >
-                <WifiOffIcon className="size-5" />
-              </button>
-            )}
+    screen = (
+      <main className="min-h-dvh bg-neutral-950 text-neutral-100">
+        <div className="pointer-events-none fixed inset-0 overflow-hidden">
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(34,197,94,0.08),transparent_60%)]" />
+          <div className="ambient-blob absolute -top-32 -left-24 size-72 rounded-full bg-emerald-500/10 blur-3xl" />
+          <div className="ambient-blob ambient-blob-delayed absolute top-1/3 -right-24 size-64 rounded-full bg-teal-400/10 blur-3xl" />
+        </div>
+        <div className="relative mx-auto max-w-xl px-4 py-8">
+          <header className="mb-1 flex items-center justify-between gap-4">
             <button
               type="button"
-              onClick={openSettings}
-              aria-label={t("app.settings")}
-              className="grid size-10 shrink-0 place-items-center rounded-full border border-white/15 text-neutral-200 transition hover:bg-white/5"
+              onClick={openUsers}
+              aria-label={t("app.changeUser")}
+              className="flex min-w-0 items-center gap-3 rounded-full text-left transition hover:opacity-80"
             >
-              <svg
-                viewBox="0 0 24 24"
-                className="size-5"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={2}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
-                <circle cx="12" cy="12" r="3" />
-              </svg>
+              <UserAvatar user={user} />
+              <h1 className="truncate text-2xl font-semibold tracking-tight">{user.name}</h1>
             </button>
-            <CreateHabit
-              onCreate={async (habit) => {
-                await createHabit(habit);
-                applyCache();
-                void refresh();
-              }}
-            />
-          </div>
-        </header>
+            <div className="flex shrink-0 items-center gap-2">
+              {status.offline && (
+                <button
+                  type="button"
+                  onClick={() => void refresh(true)}
+                  disabled={status.syncing}
+                  aria-label={t("status.offlineRetry")}
+                  title={t("status.offlineRetry")}
+                  className="grid size-10 shrink-0 place-items-center rounded-full border border-amber-400/30 text-amber-300 transition hover:bg-amber-400/10 disabled:opacity-50"
+                >
+                  <WifiOffIcon className="size-5" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={openSettings}
+                aria-label={t("app.settings")}
+                className="grid size-10 shrink-0 place-items-center rounded-full border border-white/15 text-neutral-200 transition hover:bg-white/5"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  className="size-5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              </button>
+              <CreateHabit
+                onCreate={async (habit) => {
+                  await createHabit(habit);
+                  applyCache();
+                  void refresh();
+                }}
+              />
+            </div>
+          </header>
 
-        <p className="mb-6 text-sm text-neutral-400">
-          {state ? formatWeekdayDay(i18n.language, state.today) : "…"}
-          {total > 0 && (
-            <>
-              {" "}
-              · {done}/{total} {t("app.today")}
-            </>
-          )}
-        </p>
-
-        {status.offline ? (
-          <p className="mb-4 rounded-xl bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
-            {status.pending > 0
-              ? t("status.offlinePending", { count: status.pending })
-              : t("status.offline")}
-          </p>
-        ) : (
-          status.pending > 0 && (
-            <p className="mb-4 rounded-xl bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
-              {t(status.syncing ? "status.syncing" : "status.queued", { count: status.pending })}
+          <div className="mt-3 mb-6 flex items-center justify-between gap-4">
+            <p className="text-sm text-neutral-400">
+              {state ? formatWeekdayDay(i18n.language, state.today) : "…"}
+              {total > 0 && (
+                <>
+                  {" "}
+                  · <AnimatedNumber value={done} />/{total} {t("app.today")}
+                </>
+              )}
             </p>
-          )
-        )}
-        {status.error && (
-          <p className="mb-4 rounded-xl bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
-            {t(status.error)}
-          </p>
-        )}
-        {failed && state && (
-          <p className="mb-4 rounded-xl bg-red-500/10 px-4 py-3 text-sm text-red-300">
-            {t("common.loadFailed")}
-          </p>
-        )}
-
-        {!state ? (
-          status.offline ? (
-            <OfflineEmpty label={t("load.offlineNoData")} onRetry={() => void refresh()} />
-          ) : failed ? (
-            <LoadError />
-          ) : (
-            <Loading />
-          )
-        ) : habits.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-white/15 p-10 text-center text-sm text-neutral-400">
-            {t("app.empty")}
+            {state && total > 0 && <TodayRing done={done} total={total} />}
           </div>
-        ) : (
-          <motion.ul layout className="space-y-3">
-            <AnimatePresence initial={false}>
-              {habits.map((habit) => (
-                <HabitCard
-                  key={habit.id}
-                  habit={habit}
-                  days={state.days}
-                  today={state.today}
-                  onToggle={toggle}
-                  onOpen={openHabit}
-                />
-              ))}
-            </AnimatePresence>
-          </motion.ul>
-        )}
+
+          <AnimatePresence initial={false}>
+            {status.offline ? (
+              <Notice key="offline" tone="amber">
+                {status.pending > 0
+                  ? t("status.offlinePending", { count: status.pending })
+                  : t("status.offline")}
+              </Notice>
+            ) : status.pending > 0 ? (
+              <Notice key="pending" tone="emerald">
+                {t(status.syncing ? "status.syncing" : "status.queued", { count: status.pending })}
+              </Notice>
+            ) : null}
+            {status.error && (
+              <Notice key="error" tone="amber">
+                {t(status.error)}
+              </Notice>
+            )}
+            {failed && state && (
+              <Notice key="failed" tone="red">
+                {t("common.loadFailed")}
+              </Notice>
+            )}
+          </AnimatePresence>
+
+          {!state ? (
+            status.offline ? (
+              <OfflineEmpty label={t("load.offlineNoData")} onRetry={() => void refresh()} />
+            ) : failed ? (
+              <LoadError />
+            ) : (
+              <Loading />
+            )
+          ) : habits.length === 0 ? (
+            <EmptyState />
+          ) : (
+            <motion.ul layout className="space-y-3">
+              <AnimatePresence initial={false}>
+                {habits.map((habit, index) => (
+                  <HabitCard
+                    key={habit.id}
+                    habit={habit}
+                    days={state.days}
+                    today={state.today}
+                    index={index}
+                    onToggle={toggle}
+                    onOpen={openHabit}
+                  />
+                ))}
+              </AnimatePresence>
+            </motion.ul>
+          )}
+        </div>
+
+        <InstallPrompt />
+
+        <ConfirmDialog
+          open={pendingUnmark !== null}
+          title={pendingUnmark ? t("app.unmarkTitle", { name: pendingUnmark.name }) : ""}
+          onCancel={() => setPendingUnmark(null)}
+          onConfirm={() => {
+            const habit = pendingUnmark;
+            setPendingUnmark(null);
+            if (habit) void applyToggle(habit, true);
+          }}
+        />
+      </main>
+    );
+  }
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <div className="relative min-h-dvh overflow-x-clip bg-neutral-950">
+        <AnimatePresence mode="popLayout" initial={false} custom={direction}>
+          <motion.div
+            key={screenKey}
+            custom={direction}
+            variants={PAGE_VARIANTS}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={{ duration: 0.24, ease: [0.32, 0.72, 0, 1] }}
+            className="relative min-h-dvh bg-neutral-950"
+            style={{ boxShadow: "-24px 0 48px rgba(0,0,0,0.45)" }}
+          >
+            {screen}
+          </motion.div>
+        </AnimatePresence>
       </div>
+    </MotionConfig>
+  );
+}
 
-      <InstallPrompt />
+function Notice({ tone, children }: { tone: "amber" | "emerald" | "red"; children: ReactNode }) {
+  const styles = {
+    amber: "bg-amber-500/10 text-amber-200",
+    emerald: "bg-emerald-500/10 text-emerald-200",
+    red: "bg-red-500/10 text-red-300",
+  };
+  return (
+    <motion.p
+      initial={{ opacity: 0, y: -6 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -6 }}
+      transition={{ duration: 0.18, ease: "easeOut" }}
+      className={`mb-4 rounded-xl px-4 py-3 text-sm ${styles[tone]}`}
+    >
+      {children}
+    </motion.p>
+  );
+}
 
-      <ConfirmDialog
-        open={pendingUnmark !== null}
-        title={pendingUnmark ? t("app.unmarkTitle", { name: pendingUnmark.name }) : ""}
-        onCancel={() => setPendingUnmark(null)}
-        onConfirm={() => {
-          const habit = pendingUnmark;
-          setPendingUnmark(null);
-          if (habit) void applyToggle(habit, true);
-        }}
-      />
-    </main>
+function TodayRing({ done, total }: { done: number; total: number }) {
+  const { t } = useTranslation();
+  const pct = total ? done / total : 0;
+  const radius = 16;
+  const circumference = 2 * Math.PI * radius;
+  const complete = total > 0 && done === total;
+
+  return (
+    <div
+      className="relative grid size-12 shrink-0 place-items-center"
+      role="img"
+      aria-label={`${done}/${total} ${t("app.today")}`}
+    >
+      <svg viewBox="0 0 40 40" className="size-12 -rotate-90" aria-hidden>
+        <circle
+          cx="20"
+          cy="20"
+          r={radius}
+          fill="none"
+          stroke="rgba(255,255,255,0.08)"
+          strokeWidth="3.5"
+        />
+        <motion.circle
+          cx="20"
+          cy="20"
+          r={radius}
+          fill="none"
+          stroke={complete ? "#34d399" : "#22c55e"}
+          strokeWidth="3.5"
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          initial={false}
+          animate={{ strokeDashoffset: circumference * (1 - pct) }}
+          transition={{ type: "spring", stiffness: 120, damping: 20 }}
+          style={complete ? { filter: "drop-shadow(0 0 6px rgba(52,211,153,0.6))" } : undefined}
+        />
+      </svg>
+      <AnimatePresence mode="wait" initial={false}>
+        {complete ? (
+          <motion.svg
+            key="check"
+            initial={{ scale: 0, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            exit={{ scale: 0, opacity: 0 }}
+            viewBox="0 0 24 24"
+            className="absolute size-4 text-emerald-300"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={3}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
+          >
+            <path d="M20 6 9 17l-5-5" />
+          </motion.svg>
+        ) : (
+          <motion.span
+            key="count"
+            initial={{ scale: 0.8, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            exit={{ scale: 0.8, opacity: 0 }}
+            className="absolute text-[10px] font-semibold text-neutral-200"
+          >
+            <AnimatedNumber value={done} />
+          </motion.span>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }
 

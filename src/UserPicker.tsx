@@ -1,3 +1,4 @@
+import { motion } from "motion/react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { createUser, updateUser } from "./api";
@@ -44,20 +45,29 @@ export function UserPicker({ users, activeId, offline = false, onSelect, onSaved
             {t("users.empty")}
           </p>
         ) : (
-          <ul className="mt-6 space-y-2">
+          <motion.ul
+            initial="hidden"
+            animate="show"
+            variants={{ hidden: {}, show: { transition: { staggerChildren: 0.045 } } }}
+            className="mt-6 space-y-2"
+          >
             {users.map((user) => {
               const active = user.id === activeId;
               return (
-                <li
+                <motion.li
                   key={user.id}
-                  className={`flex items-center gap-1 rounded-2xl bg-neutral-900/80 p-2 ring-1 backdrop-blur ${
-                    active ? "ring-emerald-400/40" : "ring-white/10"
+                  variants={{ hidden: { opacity: 0, y: 10 }, show: { opacity: 1, y: 0 } }}
+                  transition={{ type: "spring", stiffness: 400, damping: 30 }}
+                  className={`flex items-center gap-1 rounded-2xl bg-neutral-900/80 p-2 ring-1 backdrop-blur transition-shadow ${
+                    active
+                      ? "ring-emerald-400/40 shadow-[0_0_28px_-14px_rgba(52,211,153,0.9)]"
+                      : "ring-white/10"
                   }`}
                 >
                   <button
                     type="button"
                     onClick={() => onSelect(user)}
-                    className="flex min-w-0 flex-1 items-center gap-3 rounded-xl p-2 text-left transition hover:bg-white/5"
+                    className="flex min-w-0 flex-1 items-center gap-3 rounded-xl p-2 text-left transition hover:bg-white/5 active:scale-[0.99]"
                   >
                     <UserAvatar user={user} size={44} />
                     <span className="truncate font-medium">{user.name}</span>
@@ -87,17 +97,17 @@ export function UserPicker({ users, activeId, offline = false, onSelect, onSaved
                       <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
                     </svg>
                   </button>
-                </li>
+                </motion.li>
               );
             })}
-          </ul>
+          </motion.ul>
         )}
 
         <button
           type="button"
           onClick={() => setForm({ user: null })}
           disabled={offline}
-          className="mt-4 flex w-full items-center justify-center gap-2 rounded-full border border-white/15 px-4 py-2.5 text-sm text-neutral-200 transition hover:bg-white/5 disabled:opacity-40 disabled:hover:bg-transparent"
+          className="mt-4 flex w-full items-center justify-center gap-2 rounded-full border border-white/15 px-4 py-2.5 text-sm text-neutral-200 transition hover:bg-white/5 active:scale-[0.99] disabled:opacity-40 disabled:hover:bg-transparent"
         >
           <svg
             viewBox="0 0 24 24"
@@ -221,14 +231,14 @@ function UserForm({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-white/15 px-3 py-2 text-sm text-neutral-300 transition hover:border-white/25 hover:bg-white/5"
+            className="rounded-lg border border-white/15 px-3 py-2 text-sm text-neutral-300 transition hover:border-white/25 hover:bg-white/5 active:scale-[0.98]"
           >
             {t("common.cancel")}
           </button>
           <button
             type="submit"
             disabled={busy || !name.trim()}
-            className="flex-1 rounded-lg bg-white px-3 py-2 text-sm font-medium text-neutral-950 transition hover:bg-neutral-200 disabled:opacity-40"
+            className="flex-1 rounded-lg bg-white px-3 py-2 text-sm font-medium text-neutral-950 transition hover:bg-neutral-200 active:scale-[0.98] disabled:opacity-40"
           >
             {t(editing ? "common.save" : "common.create")}
           </button>

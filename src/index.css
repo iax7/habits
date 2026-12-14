@@ -1,5 +1,37 @@
 @import "tailwindcss";
 
+html {
+  color-scheme: dark;
+}
+
+body {
+  background-color: #0a0a0a;
+  -webkit-tap-highlight-color: transparent;
+}
+
+::selection {
+  background-color: rgb(52 211 153 / 0.25);
+}
+
+@keyframes ambient-drift {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(28px, 24px, 0) scale(1.12);
+  }
+}
+
+.ambient-blob {
+  animation: ambient-drift 16s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.ambient-blob-delayed {
+  animation-duration: 22s;
+  animation-delay: -6s;
+}
+
 dialog {
   opacity: 0;
   transform: translateY(10px) scale(0.96);
@@ -39,5 +71,16 @@ dialog[open]::backdrop {
 @starting-style {
   dialog[open]::backdrop {
     opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ambient-blob {
+    animation: none;
+  }
+
+  dialog,
+  dialog::backdrop {
+    transition: none;
   }
 }

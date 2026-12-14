@@ -1,6 +1,6 @@
-import confetti from "canvas-confetti";
 import { AnimatePresence, motion } from "motion/react";
 import { useTranslation } from "react-i18next";
+import { burst } from "./celebrate";
 import { formatDayMonth, weekdayLabels } from "./dates";
 import type { Habit } from "./types";
 
@@ -8,11 +8,12 @@ type Props = {
   habit: Habit;
   days: string[];
   today: string;
+  index?: number;
   onToggle: (habit: Habit) => void;
   onOpen: (habit: Habit) => void;
 };
 
-export function HabitCard({ habit, days, today, onToggle, onOpen }: Props) {
+export function HabitCard({ habit, days, today, index = 0, onToggle, onOpen }: Props) {
   const { t, i18n } = useTranslation();
   const dayLabels = weekdayLabels(i18n.language);
   const color = habit.color ?? "#22c55e";
@@ -23,10 +24,17 @@ export function HabitCard({ habit, days, today, onToggle, onOpen }: Props) {
   return (
     <motion.li
       layout
-      initial={{ opacity: 0, y: 10 }}
+      initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.96 }}
-      transition={{ type: "spring", stiffness: 400, damping: 30 }}
+      whileHover={{ y: -2 }}
+      whileTap={{ scale: 0.99 }}
+      transition={{
+        type: "spring",
+        stiffness: 400,
+        damping: 30,
+        delay: Math.min(index * 0.035, 0.2),
+      }}
       role="link"
       tabIndex={0}
       onClick={() => onOpen(habit)}
@@ -56,9 +64,15 @@ export function HabitCard({ habit, days, today, onToggle, onOpen }: Props) {
           <div className="flex items-baseline justify-between gap-2">
             <h3 className="truncate font-medium">{habit.name}</h3>
             {habit.streak > 0 && (
-              <span className="shrink-0 text-xs text-neutral-300">
+              <motion.span
+                key={habit.streak}
+                initial={{ scale: 0.85, opacity: 0.6 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ type: "spring", stiffness: 500, damping: 24 }}
+                className="shrink-0 rounded-full bg-amber-400/10 px-2 py-0.5 text-xs text-amber-200 ring-1 ring-amber-400/20"
+              >
                 {t("habit.streak", { count: habit.streak })}
-              </span>
+              </motion.span>
             )}
           </div>
 
@@ -66,7 +80,7 @@ export function HabitCard({ habit, days, today, onToggle, onOpen }: Props) {
             <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
               <motion.div
                 className="h-full rounded-full"
-                style={{ backgroundColor: color }}
+                style={{ backgroundColor: color, boxShadow: `0 0 10px ${color}88` }}
                 initial={false}
                 animate={{ width: `${progress * 100}%` }}
                 transition={{ type: "spring", stiffness: 200, damping: 25 }}
@@ -122,8 +136,14 @@ export function HabitCard({ habit, days, today, onToggle, onOpen }: Props) {
                       className="relative flex size-6 items-center justify-center"
                     >
                       <motion.svg
-                        initial={{ scale: 0.5, opacity: 0 }}
+                        initial={{ scale: 0.4, opacity: 0 }}
                         animate={{ scale: 1, opacity: 1 }}
+                        transition={{
+                          type: "spring",
+                          stiffness: 500,
+                          damping: 28,
+                          delay: Math.min(i * 0.02, 0.16),
+                        }}
                         viewBox="0 0 24 24"
                         className="size-3.5"
                         fill="none"
@@ -177,11 +197,16 @@ function CheckButton({
       }}
       aria-pressed={checked}
       aria-label={t(checked ? "habit.unmark" : "habit.mark")}
+      whileHover={{ scale: 1.06 }}
       whileTap={{ scale: 0.85 }}
       animate={checked ? { scale: [1, 1.18, 1] } : { scale: 1 }}
       transition={{ duration: 0.35, ease: "easeOut" }}
       className="relative grid size-12 shrink-0 place-items-center rounded-full border-2"
-      style={{ borderColor: color, backgroundColor: checked ? color : "transparent" }}
+      style={{
+        borderColor: color,
+        backgroundColor: checked ? color : "transparent",
+        boxShadow: checked ? `0 0 20px ${color}55` : undefined,
+      }}
     >
       <AnimatePresence>
         {checked && (
@@ -198,7 +223,12 @@ function CheckButton({
             strokeLinecap="round"
             strokeLinejoin="round"
           >
-            <path d="M20 6 9 17l-5-5" />
+            <motion.path
+              d="M20 6 9 17l-5-5"
+              initial={{ pathLength: 0 }}
+              animate={{ pathLength: 1 }}
+              transition={{ duration: 0.25, ease: "easeOut" }}
+            />
           </motion.svg>
         )}
       </AnimatePresence>
@@ -213,41 +243,4 @@ function CheckButton({
       )}
     </motion.button>
   );
-}
-
-function burst(el: HTMLElement, color: string) {
-  const rect = el.getBoundingClientRect();
-  const x = (rect.left + rect.width / 2) / window.innerWidth;
-  const y = (rect.top + rect.height / 2) / window.innerHeight;
-  const colors = [color, color, "#ffffff", "#fde68a", "#fca5a5"];
-
-  confetti({
-    particleCount: 70,
-    spread: 80,
-    startVelocity: 34,
-    gravity: 0.9,
-    drift: 0.1,
-    scalar: 0.9,
-    ticks: 180,
-    shapes: ["square", "circle"],
-    colors,
-    origin: { x, y },
-    disableForReducedMotion: true,
-  });
-
-  for (const angle of [60, 120]) {
-    confetti({
-      particleCount: 28,
-      spread: 55,
-      angle,
-      startVelocity: 42,
-      gravity: 0.9,
-      scalar: 0.75,
-      ticks: 160,
-      shapes: ["square", "circle"],
-      colors,
-      origin: { x, y },
-      disableForReducedMotion: true,
-    });
-  }
 }

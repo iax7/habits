@@ -99,10 +99,13 @@ export function EditHabit({ habit, onSave }: Props) {
                 type="button"
                 key={n}
                 onClick={() => setQuota(n)}
-                className="grid aspect-square place-items-center rounded-lg text-sm"
+                className={`grid aspect-square place-items-center rounded-lg text-sm transition duration-150 active:scale-90 ${
+                  quota === n ? "scale-105 font-semibold" : ""
+                }`}
                 style={{
                   backgroundColor: quota === n ? color : "rgba(255,255,255,0.06)",
                   color: quota === n ? "#0a0a0a" : "rgba(255,255,255,0.6)",
+                  boxShadow: quota === n ? `0 0 16px -4px ${color}` : undefined,
                 }}
               >
                 {n}
@@ -118,11 +121,12 @@ export function EditHabit({ habit, onSave }: Props) {
                 key={c}
                 onClick={() => setColor(c)}
                 aria-label={c}
-                className="aspect-square rounded-full"
+                className="aspect-square rounded-full transition duration-150 active:scale-90"
                 style={{
                   backgroundColor: c,
                   outline: color === c ? `2px solid ${c}` : undefined,
                   outlineOffset: 2,
+                  boxShadow: color === c ? `0 0 14px -2px ${c}` : undefined,
                 }}
               />
             ))}
@@ -132,14 +136,14 @@ export function EditHabit({ habit, onSave }: Props) {
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="rounded-lg border border-white/15 px-3 py-2 text-sm text-neutral-300 transition hover:border-white/25 hover:bg-white/5"
+              className="rounded-lg border border-white/15 px-3 py-2 text-sm text-neutral-300 transition hover:border-white/25 hover:bg-white/5 active:scale-[0.98]"
             >
               {t("common.cancel")}
             </button>
             <button
               type="submit"
               disabled={busy || !name.trim()}
-              className="flex-1 rounded-lg bg-white px-3 py-2 text-sm font-medium text-neutral-950 disabled:opacity-40"
+              className="flex-1 rounded-lg bg-white px-3 py-2 text-sm font-medium text-neutral-950 transition hover:bg-neutral-200 active:scale-[0.98] disabled:opacity-40"
             >
               {t("common.save")}
             </button>

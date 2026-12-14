@@ -1,5 +1,6 @@
-import { AnimatePresence, motion } from "motion/react";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import {
@@ -15,6 +16,7 @@ import {
   YAxis,
 } from "recharts";
 import { addDays, mondayOf } from "../shared/date";
+import { AnimatedNumber } from "./AnimatedNumber";
 import { deleteHabit, getHabit, setArchived, setCheck, updateHabit } from "./api";
 import { ArrowButton } from "./ArrowButton";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -30,6 +32,83 @@ const TOOLTIP_STYLE = {
   borderRadius: 8,
   fontSize: 12,
 };
+const TOOLTIP_WRAPPER_STYLE = {
+  visibility: "visible" as const,
+  transition: "transform 80ms ease-out",
+};
+
+type TooltipItem = {
+  name?: string | number;
+  value?: number | string;
+  color?: string;
+  dataKey?: string | number;
+};
+
+type ChartTooltipContentProps = {
+  active?: boolean;
+  label?: string | number;
+  payload?: readonly TooltipItem[];
+  fallbackColor: string;
+  labelFormatter?: (label: string) => string;
+  formatValue?: (value: number | string) => string;
+};
+
+function ChartTooltipContent({
+  active,
+  label,
+  payload,
+  fallbackColor,
+  labelFormatter,
+  formatValue,
+}: ChartTooltipContentProps) {
+  const reduce = useReducedMotion();
+  const last = useRef<{ label?: string | number; payload: readonly TooltipItem[] }>({
+    payload: [],
+  });
+  const visible = Boolean(active && payload && payload.length > 0);
+  if (visible && payload) last.current = { label, payload };
+  const shown = visible ? { label, payload: payload ?? [] } : last.current;
+  const rawLabel = shown.label === undefined ? "" : String(shown.label);
+  const labelText = labelFormatter ? labelFormatter(rawLabel) : rawLabel;
+
+  return (
+    <motion.div
+      aria-hidden={!visible}
+      initial={false}
+      animate={{ opacity: visible ? 1 : 0 }}
+      transition={{ duration: reduce ? 0 : visible ? 0.09 : 0.06, ease: "easeOut" }}
+      style={{
+        ...TOOLTIP_STYLE,
+        padding: "8px 10px",
+        pointerEvents: "none",
+        width: "max-content",
+        minWidth: 84,
+      }}
+    >
+      {shown.payload.length > 0 && (
+        <>
+          {labelText && <p className="mb-1 text-neutral-100">{labelText}</p>}
+          <div className="space-y-0.5">
+            {shown.payload.map((item, index) => (
+              <div key={`${String(item.dataKey ?? index)}`} className="flex items-center gap-1.5">
+                <span
+                  className="size-2 shrink-0 rounded-full"
+                  style={{ backgroundColor: item.color ?? fallbackColor }}
+                />
+                <span className="text-neutral-400">{item.name}</span>
+                <span className="ml-auto pl-2 font-medium tabular-nums text-neutral-100">
+                  {formatValue && item.value !== undefined
+                    ? formatValue(item.value)
+                    : String(item.value ?? "")}
+                </span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </motion.div>
+  );
+}
 
 const SLIDE_TRANSITION = { duration: 0.24, ease: "easeOut" } as const;
 // Full-width drag: the outgoing pane and the incoming one sit side by side, never overlapping.
@@ -60,6 +139,7 @@ export function HabitDetail({ id, onBack, onChanged }: Props) {
   const [detail, setDetail] = useState<HabitDetailData | null>(null);
   const [error, setError] = useState<{ notFound: boolean } | null>(null);
   const [pendingDay, setPendingDay] = useState<string | null>(null);
+  const [, setCalendarRevision] = useState(0);
   const [archiving, setArchiving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -159,6 +239,7 @@ export function HabitDetail({ id, onBack, onChanged }: Props) {
   const hardest = [...ranked].sort((a, b) => a.pct - b.pct || b.total - a.total)[0];
   const best = [...ranked].sort((a, b) => b.pct - a.pct || b.count - a.count)[0];
   const thisWeek = detail.checkedDays.filter((day) => day >= mondayOf(detail.today)).length;
+  const motivationText = motivation(detail, thisWeek, t);
   return (
     <main className="min-h-dvh bg-neutral-950 text-neutral-100">
       <div
@@ -184,7 +265,18 @@ export function HabitDetail({ id, onBack, onChanged }: Props) {
           </div>
         </header>
 
-        <p className="text-sm text-neutral-300">{motivation(detail, thisWeek, t)}</p>
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.p
+            key={motivationText}
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.18, ease: "easeOut" }}
+            className="text-sm text-neutral-300"
+          >
+            {motivationText}
+          </motion.p>
+        </AnimatePresence>
 
         <div className="grid grid-cols-3 gap-2">
           <Stat
@@ -198,24 +290,36 @@ export function HabitDetail({ id, onBack, onChanged }: Props) {
             value={detail.bestStreak}
             suffix={t("common.weekAbbr")}
             color={color}
+            delay={0.04}
           />
-          <Stat label={t("detail.thisMonth")} value={monthPct} suffix="%" color={color} />
+          <Stat
+            label={t("detail.thisMonth")}
+            value={monthPct}
+            suffix="%"
+            color={color}
+            delay={0.08}
+          />
         </div>
 
-        <Card>
+        <Card delay={0.06}>
           <CardTitle>{t("detail.lastSixMonths")}</CardTitle>
           <Heatmap detail={detail} color={color} />
         </Card>
 
-        <Card>
+        <Card delay={0.1}>
           <CardTitle>{t("detail.markDay")}</CardTitle>
-          <Calendar detail={detail} color={color} onToggle={toggle} />
+          <Calendar
+            detail={detail}
+            color={color}
+            onToggle={toggle}
+            onMonthChange={() => setCalendarRevision((revision) => revision + 1)}
+          />
         </Card>
 
-        <Card>
+        <Card delay={0.14}>
           <CardTitle help={t("detail.weekdaysHelp")}>{t("detail.weekdays")}</CardTitle>
           <ResponsiveContainer width="100%" height={120}>
-            <BarChart data={weekdays} margin={{ top: 18, right: 4, left: -24, bottom: 0 }}>
+            <BarChart data={weekdays} margin={{ top: 22, right: 4, left: -24, bottom: 0 }}>
               <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
               <XAxis dataKey="label" tick={AXIS_TICK} axisLine={false} tickLine={false} />
               <YAxis
@@ -227,19 +331,22 @@ export function HabitDetail({ id, onBack, onChanged }: Props) {
                 tickFormatter={(value) => `${value}%`}
               />
               <Tooltip
-                contentStyle={TOOLTIP_STYLE}
-                labelStyle={{ color: "#e5e5e5" }}
+                wrapperStyle={TOOLTIP_WRAPPER_STYLE}
                 cursor={{ fill: "rgba(255,255,255,0.04)" }}
-                formatter={(value) => [`${value}%`, t("detail.met")]}
+                content={
+                  <ChartTooltipContent fallbackColor={color} formatValue={(value) => `${value}%`} />
+                }
               />
-              <Bar dataKey="pct" fill={color} radius={[4, 4, 0, 0]} minPointSize={2}>
-                <LabelList
-                  dataKey="count"
-                  position="top"
-                  fill="#d4d4d4"
-                  fontSize={10}
-                  fontWeight={500}
-                />
+              <Bar
+                dataKey="pct"
+                name={t("detail.met")}
+                fill={color}
+                radius={[4, 4, 0, 0]}
+                minPointSize={2}
+                animationDuration={600}
+                animationEasing="ease-out"
+              >
+                <LabelList dataKey="count" position="top" fill="#e5e5e5" fontSize={12} />
               </Bar>
             </BarChart>
           </ResponsiveContainer>
@@ -264,9 +371,9 @@ export function HabitDetail({ id, onBack, onChanged }: Props) {
           )}
         </Card>
 
-        <HistoryCard detail={detail} color={color} />
+        <HistoryCard detail={detail} color={color} delay={0.18} />
 
-        <Card>
+        <Card delay={0.22}>
           <CardTitle>{t("detail.manage")}</CardTitle>
           <p className="text-sm text-neutral-400">
             {t(detail.archivedAt ? "detail.archivedNote" : "detail.archiveNote")}
@@ -276,7 +383,7 @@ export function HabitDetail({ id, onBack, onChanged }: Props) {
               type="button"
               onClick={() => void toggleArchived()}
               disabled={archiving}
-              className="rounded-lg border border-white/15 px-3 py-2 text-sm text-neutral-200 transition hover:border-white/25 hover:bg-white/5 disabled:opacity-40"
+              className="rounded-lg border border-white/15 px-3 py-2 text-sm text-neutral-200 transition hover:border-white/25 hover:bg-white/5 active:scale-[0.98] disabled:opacity-40"
             >
               {t(detail.archivedAt ? "detail.unarchive" : "detail.archive")}
             </button>
@@ -286,7 +393,7 @@ export function HabitDetail({ id, onBack, onChanged }: Props) {
                 setDeleteError(null);
                 setConfirmDelete(true);
               }}
-              className="rounded-lg bg-red-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-red-500"
+              className="rounded-lg bg-red-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-red-500 active:scale-[0.98]"
             >
               {t("common.delete")}
             </button>
@@ -343,13 +450,30 @@ function LoadError({ notFound }: { notFound: boolean }) {
   );
 }
 
-function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
+function Card({
+  children,
+  className = "",
+  delay = 0,
+}: {
+  children: ReactNode;
+  className?: string;
+  delay?: number;
+}) {
   return (
-    <section
+    <motion.section
+      layout
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{
+        delay,
+        duration: 0.32,
+        ease: [0.22, 1, 0.36, 1],
+        layout: { duration: 0.28, ease: [0.22, 1, 0.36, 1] },
+      }}
       className={`rounded-2xl bg-neutral-900/60 p-4 ring-1 ring-white/10 backdrop-blur ${className}`}
     >
       {children}
-    </section>
+    </motion.section>
   );
 }
 
@@ -410,26 +534,36 @@ function Stat({
   value,
   suffix,
   color,
+  delay = 0,
 }: {
   label: string;
   value: number;
   suffix: string;
   color: string;
+  delay?: number;
 }) {
   return (
-    <div className="rounded-2xl bg-neutral-900/60 p-3 ring-1 ring-white/10">
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay, duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+      className="rounded-2xl bg-neutral-900/60 p-3 ring-1 ring-white/10"
+    >
       <p className="text-[10px] uppercase tracking-wide text-neutral-500">{label}</p>
       <p className="mt-1 text-2xl font-semibold tabular-nums" style={{ color }}>
-        {value}
+        <AnimatedNumber value={value} />
         <span className="ml-0.5 text-xs font-normal text-neutral-400">{suffix}</span>
       </p>
-    </div>
+    </motion.div>
   );
 }
 
 function Heatmap({ detail, color }: { detail: HabitDetailData; color: string }) {
   const { t, i18n } = useTranslation();
   const locale = i18n.language;
+  const [tip, setTip] = useState<{ text: string; x: number; y: number; below: boolean } | null>(
+    null,
+  );
   const checked = useMemo(() => new Set(detail.checkedDays), [detail.checkedDays]);
   const weeks = useMemo(() => {
     const start = addDays(mondayOf(detail.today), -7 * 25);
@@ -452,55 +586,92 @@ function Heatmap({ detail, color }: { detail: HabitDetailData; color: string }) 
     });
   }, [weeks, locale]);
 
+  function showTip(target: HTMLElement, text: string) {
+    const rect = target.getBoundingClientRect();
+    const half = 72;
+    const x = Math.min(Math.max(rect.left + rect.width / 2, half), window.innerWidth - half);
+    const below = rect.top < 44;
+    setTip({ text, x, y: below ? rect.bottom + 6 : rect.top - 6, below });
+  }
+
   return (
-    <div className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1">
-      <span aria-hidden />
-      <div className="grid auto-cols-fr grid-flow-col gap-[3px]">
-        {months.map((month, i) => (
-          <span key={i} className="whitespace-nowrap text-[9px] leading-none text-neutral-500">
-            {month}
-          </span>
-        ))}
+    <>
+      <div className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1">
+        <span aria-hidden />
+        <div className="grid auto-cols-fr grid-flow-col gap-[3px]">
+          {months.map((month, i) => (
+            <span key={i} className="whitespace-nowrap text-[9px] leading-none text-neutral-500">
+              {month}
+            </span>
+          ))}
+        </div>
+
+        <div className="grid grid-rows-7 gap-[3px] text-[9px] leading-none text-neutral-600">
+          {weekdayLabels(locale).map((label, i) => (
+            <span key={i} className="flex items-center justify-end">
+              {i === 0 || i === 2 || i === 4 ? label : ""}
+            </span>
+          ))}
+        </div>
+
+        <div className="grid auto-cols-fr grid-flow-col grid-rows-7 gap-[3px]">
+          {weeks.flat().map((day, index) => {
+            const future = day > detail.today;
+            const isChecked = checked.has(day);
+            const label = future
+              ? null
+              : `${formatDayMonth(locale, day)} · ${t(
+                  isChecked ? "detail.dayDone" : "detail.dayNotChecked",
+                )}`;
+            return (
+              <motion.div
+                key={day}
+                initial={{ scale: 0.4, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{
+                  delay: Math.min(index * 0.0015, 0.24),
+                  duration: 0.22,
+                  ease: "easeOut",
+                }}
+                onPointerEnter={(e) => {
+                  if (label) showTip(e.currentTarget, label);
+                }}
+                onPointerLeave={() => setTip(null)}
+                className="relative aspect-square rounded-[2px] transition-[scale,filter] duration-150 hover:z-10 hover:scale-[1.15] hover:brightness-110"
+                style={{
+                  backgroundColor: isChecked
+                    ? color
+                    : future
+                      ? "transparent"
+                      : "rgba(255,255,255,0.06)",
+                  boxShadow: isChecked ? `0 0 8px ${color}55` : undefined,
+                  outline: day === detail.today ? `1px solid ${color}` : undefined,
+                  outlineOffset: -1,
+                }}
+              />
+            );
+          })}
+        </div>
       </div>
 
-      <div className="grid grid-rows-7 gap-[3px] text-[9px] leading-none text-neutral-600">
-        {weekdayLabels(locale).map((label, i) => (
-          <span key={i} className="flex items-center justify-end">
-            {i === 0 || i === 2 || i === 4 ? label : ""}
-          </span>
-        ))}
-      </div>
-
-      <div className="grid auto-cols-fr grid-flow-col grid-rows-7 gap-[3px]">
-        {weeks.flat().map((day) => {
-          const future = day > detail.today;
-          const isChecked = checked.has(day);
-          return (
-            <div
-              key={day}
-              title={
-                future
-                  ? undefined
-                  : `${formatDayMonth(locale, day)} · ${t(
-                      isChecked ? "detail.dayDone" : "detail.dayNotChecked",
-                    )}`
-              }
-              className="aspect-square rounded-[2px]"
-              style={{
-                backgroundColor: isChecked
-                  ? color
-                  : future
-                    ? "transparent"
-                    : "rgba(255,255,255,0.06)",
-                boxShadow: isChecked ? `0 0 8px ${color}55` : undefined,
-                outline: day === detail.today ? `1px solid ${color}` : undefined,
-                outlineOffset: -1,
-              }}
-            />
-          );
-        })}
-      </div>
-    </div>
+      {tip &&
+        createPortal(
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.08, ease: "easeOut" }}
+            className="pointer-events-none fixed z-50 whitespace-nowrap rounded-md bg-neutral-800 px-2 py-1 text-[11px] leading-none text-neutral-100 shadow-xl ring-1 ring-white/10"
+            style={{
+              left: tip.x,
+              top: tip.y,
+              translate: tip.below ? "-50% 0" : "-50% -100%",
+            }}
+          >
+            {tip.text}
+          </motion.div>,
+          document.body,
+        )}
+    </>
   );
 }
 
@@ -508,10 +679,12 @@ function Calendar({
   detail,
   color,
   onToggle,
+  onMonthChange,
 }: {
   detail: HabitDetailData;
   color: string;
   onToggle: (day: string) => void;
+  onMonthChange?: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const locale = i18n.language;
@@ -527,12 +700,14 @@ function Calendar({
     [detail.checkedDays, month],
   );
 
+  const canGoNext = month < detail.today.slice(0, 7);
+
   function go(delta: number) {
+    if (delta > 0 && !canGoNext) return;
     setDirection(delta);
     setMonth(shiftMonth(month, delta));
+    onMonthChange?.();
   }
-
-  const canGoNext = month < detail.today.slice(0, 7);
 
   return (
     <>
@@ -573,7 +748,7 @@ function Calendar({
               animate="center"
               exit="exit"
               transition={SLIDE_TRANSITION}
-              className="w-full"
+              className="w-full p-1"
             >
               <div className="grid grid-cols-7 gap-1 text-center text-xs text-neutral-500">
                 {weekdayLabels(locale).map((label, i) => (
@@ -594,7 +769,7 @@ function Calendar({
                   const linkedRight =
                     isChecked && i < daysInMonth - 1 && col < 6 && checked.has(addDays(day, 1));
                   const radius = !isChecked
-                    ? "rounded-lg"
+                    ? "rounded-full"
                     : linkedLeft
                       ? linkedRight
                         ? "rounded-none"
@@ -608,7 +783,7 @@ function Calendar({
                       type="button"
                       disabled={!allowed}
                       onClick={() => onToggle(day)}
-                      whileTap={allowed ? { scale: 0.88 } : undefined}
+                      whileTap={allowed ? { scale: 0.9 } : undefined}
                       aria-pressed={isChecked}
                       aria-label={formatDayMonth(locale, day)}
                       className={`grid aspect-square place-items-center text-sm tabular-nums transition-colors ${radius} ${
@@ -650,7 +825,15 @@ function Calendar({
 
 type HistoryPoint = { label: string; count: number; expected: number };
 
-function HistoryCard({ detail, color }: { detail: HabitDetailData; color: string }) {
+function HistoryCard({
+  detail,
+  color,
+  delay = 0,
+}: {
+  detail: HabitDetailData;
+  color: string;
+  delay?: number;
+}) {
   const { t, i18n } = useTranslation();
   const [period, setPeriod] = useState<Period>("month");
   const data = useMemo(
@@ -659,15 +842,16 @@ function HistoryCard({ detail, color }: { detail: HabitDetailData; color: string
   );
 
   return (
-    <Card>
+    <Card delay={delay}>
       <CardTitle action={<PeriodSelect period={period} onChange={setPeriod} />}>
         {t("detail.history")}
       </CardTitle>
       <ResponsiveContainer width="100%" height={180}>
         <ComposedChart
+          key={period}
           data={data}
-          margin={{ top: 18, right: 4, left: 0, bottom: 0 }}
-          barCategoryGap="35%"
+          margin={{ top: 24, right: 4, left: 0, bottom: 0 }}
+          barCategoryGap="18%"
         >
           <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
           <XAxis
@@ -676,23 +860,29 @@ function HistoryCard({ detail, color }: { detail: HabitDetailData; color: string
             interval={0}
             axisLine={false}
             tickLine={false}
-            height={34}
+            height={38}
           />
           <YAxis hide />
           <Tooltip
-            contentStyle={TOOLTIP_STYLE}
-            labelStyle={{ color: "#e5e5e5" }}
+            wrapperStyle={TOOLTIP_WRAPPER_STYLE}
             cursor={{ fill: "rgba(255,255,255,0.04)", stroke: "none" }}
-            labelFormatter={(label) => String(label).replace("\n", " ")}
+            content={
+              <ChartTooltipContent
+                fallbackColor={color}
+                labelFormatter={(label) => label.replace("\n", " ")}
+              />
+            }
           />
           <Bar
             dataKey="count"
             name={t("detail.seriesDone")}
             fill={color}
             radius={[3, 3, 0, 0]}
-            maxBarSize={40}
+            maxBarSize={56}
+            animationDuration={500}
+            animationEasing="ease-out"
           >
-            <LabelList dataKey="count" position="top" fill="#d4d4d4" fontSize={9} />
+            <LabelList dataKey="count" position="top" fill="#e5e5e5" fontSize={12} />
           </Bar>
           <Line
             type="monotone"
@@ -704,6 +894,8 @@ function HistoryCard({ detail, color }: { detail: HabitDetailData; color: string
             strokeWidth={1.5}
             dot={false}
             activeDot={false}
+            animationDuration={700}
+            animationEasing="ease-out"
           />
         </ComposedChart>
       </ResponsiveContainer>
@@ -722,6 +914,15 @@ function PeriodSelect({
   const [open, setOpen] = useState(false);
   const current = t(PERIOD_LABELS[period]);
 
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, [open]);
+
   return (
     <div className="relative">
       <button
@@ -730,46 +931,65 @@ function PeriodSelect({
         className="flex items-center gap-1.5 rounded-lg border border-white/10 px-2 py-1 text-xs text-neutral-300 transition hover:bg-white/5"
       >
         {current}
-        <svg
+        <motion.svg
           viewBox="0 0 24 24"
-          className={`size-3 transition-transform ${open ? "rotate-180" : ""}`}
+          className="size-3"
+          animate={{ rotate: open ? 180 : 0 }}
+          transition={{ duration: 0.16, ease: "easeOut" }}
           fill="none"
           stroke="currentColor"
           strokeWidth={2}
         >
           <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        </motion.svg>
       </button>
 
-      {open && (
-        <>
-          <button
-            type="button"
-            aria-label={t("common.closeMenu")}
-            onClick={() => setOpen(false)}
-            className="fixed inset-0 z-10 cursor-default"
-          />
-          <div className="absolute right-0 z-20 mt-1 w-32 rounded-lg bg-neutral-800 p-1 shadow-xl ring-1 ring-white/10">
-            {PERIODS.map((option) => (
-              <button
-                key={option}
-                type="button"
-                onClick={() => {
-                  onChange(option);
-                  setOpen(false);
-                }}
-                className={`block w-full rounded-md px-2 py-1.5 text-left text-xs transition ${
-                  option === period
-                    ? "bg-white/10 text-neutral-100"
-                    : "text-neutral-400 hover:bg-white/5"
-                }`}
-              >
-                {t(PERIOD_LABELS[option])}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
+      <AnimatePresence>
+        {open && (
+          <>
+            <motion.button
+              key="backdrop"
+              type="button"
+              aria-label={t("common.closeMenu")}
+              onClick={() => setOpen(false)}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.12 }}
+              className="fixed inset-0 z-10 cursor-default"
+            />
+            <motion.div
+              key="menu"
+              initial={{ opacity: 0, y: -6, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -6, scale: 0.96 }}
+              transition={{ duration: 0.14, ease: "easeOut" }}
+              className="absolute right-0 z-20 mt-1 w-32 origin-top-right rounded-xl bg-neutral-800 p-1 shadow-xl ring-1 ring-white/10"
+            >
+              {PERIODS.map((option, index) => (
+                <motion.button
+                  key={option}
+                  type="button"
+                  initial={{ opacity: 0, x: -4 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: index * 0.02, duration: 0.14 }}
+                  onClick={() => {
+                    onChange(option);
+                    setOpen(false);
+                  }}
+                  className={`block w-full rounded-md px-2 py-1.5 text-left text-xs transition ${
+                    option === period
+                      ? "bg-white/10 text-neutral-100"
+                      : "text-neutral-400 hover:bg-white/5"
+                  }`}
+                >
+                  {t(PERIOD_LABELS[option])}
+                </motion.button>
+              ))}
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
@@ -787,11 +1007,11 @@ function HistoryTick({
 
   return (
     <g transform={`translate(${x ?? 0},${y ?? 0})`}>
-      <text y={0} dy={12} textAnchor="middle" fill="#a3a3a3" fontSize={10}>
+      <text y={0} dy={14} textAnchor="middle" fill="#a3a3a3" fontSize={12}>
         {main}
       </text>
       {sub && (
-        <text y={0} dy={24} textAnchor="middle" fill="#737373" fontSize={9}>
+        <text y={0} dy={27} textAnchor="middle" fill="#737373" fontSize={10}>
           {sub}
         </text>
       )}

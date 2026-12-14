@@ -1,3 +1,4 @@
+import { motion } from "motion/react";
 import { useRef, useState, type ChangeEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { backupSchema, type Backup } from "../shared/backup";
@@ -132,7 +133,12 @@ export function Settings({
           </p>
         )}
 
-        <section className="mt-6 rounded-2xl bg-neutral-900/60 p-4 ring-1 ring-white/10 backdrop-blur">
+        <motion.section
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+          className="mt-6 rounded-2xl bg-neutral-900/60 p-4 ring-1 ring-white/10 backdrop-blur"
+        >
           <h2 className="flex items-center gap-2 text-sm font-medium text-neutral-300">
             <svg {...iconProps} className="size-4" aria-hidden>
               <ellipse cx="12" cy="5" rx="9" ry="3" />
@@ -149,7 +155,7 @@ export function Settings({
               type="button"
               onClick={() => fileRef.current?.click()}
               disabled={offline}
-              className="flex items-center justify-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm text-neutral-200 transition hover:border-white/25 hover:bg-white/5 disabled:opacity-40 disabled:hover:border-white/15 disabled:hover:bg-transparent"
+              className="flex items-center justify-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm text-neutral-200 transition hover:border-white/25 hover:bg-white/5 active:scale-[0.98] disabled:opacity-40 disabled:hover:border-white/15 disabled:hover:bg-transparent"
             >
               <svg {...iconProps} className="size-4" aria-hidden>
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
@@ -171,7 +177,7 @@ export function Settings({
               <a
                 href={exportUrl(user.id)}
                 download
-                className="flex items-center justify-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm text-neutral-200 transition hover:border-white/25 hover:bg-white/5"
+                className="flex items-center justify-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm text-neutral-200 transition hover:border-white/25 hover:bg-white/5 active:scale-[0.98]"
               >
                 <svg {...iconProps} className="size-4" aria-hidden>
                   <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
@@ -191,9 +197,14 @@ export function Settings({
           />
           {error && <p className="mt-3 text-sm text-red-300">{error}</p>}
           {result && <p className="mt-3 text-sm text-emerald-400">{result}</p>}
-        </section>
+        </motion.section>
 
-        <section className="mt-6 rounded-2xl bg-red-500/10 p-4 ring-1 ring-red-500/30 backdrop-blur">
+        <motion.section
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.05, duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+          className="mt-6 rounded-2xl bg-red-500/10 p-4 ring-1 ring-red-500/30 backdrop-blur"
+        >
           <h2 className="flex items-center gap-2 text-sm font-medium text-red-300">
             <svg {...iconProps} className="size-4" aria-hidden>
               <path d="M3 6h18" />
@@ -210,14 +221,19 @@ export function Settings({
             type="button"
             onClick={() => setDeleteOpen(true)}
             disabled={offline}
-            className="mt-3 w-full rounded-lg bg-red-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-red-500 disabled:opacity-40 disabled:hover:bg-red-600"
+            className="mt-3 w-full rounded-lg bg-red-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-red-500 active:scale-[0.98] disabled:opacity-40 disabled:hover:bg-red-600"
           >
             {t("settings.deleteData")}
           </button>
           {deleteError && <p className="mt-3 text-sm text-red-300">{deleteError}</p>}
-        </section>
+        </motion.section>
 
-        <section className="mt-6 rounded-2xl bg-neutral-900/60 p-4 ring-1 ring-white/10 backdrop-blur">
+        <motion.section
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.1, duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+          className="mt-6 rounded-2xl bg-neutral-900/60 p-4 ring-1 ring-white/10 backdrop-blur"
+        >
           <h2 className="flex items-center gap-2 text-sm font-medium text-neutral-300">
             <svg {...iconProps} className="size-4" aria-hidden>
               <circle cx="12" cy="12" r="10" />
@@ -243,9 +259,14 @@ export function Settings({
               </button>
             ))}
           </div>
-        </section>
+        </motion.section>
 
-        <section className="mt-6 rounded-2xl bg-neutral-900/60 p-4 ring-1 ring-white/10 backdrop-blur">
+        <motion.section
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.15, duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+          className="mt-6 rounded-2xl bg-neutral-900/60 p-4 ring-1 ring-white/10 backdrop-blur"
+        >
           <h2 className="flex items-center gap-2 text-sm font-medium text-neutral-300">
             <svg {...iconProps} className="size-4" aria-hidden>
               <circle cx="12" cy="12" r="10" />
@@ -279,7 +300,7 @@ export function Settings({
               </dd>
             </div>
           </dl>
-        </section>
+        </motion.section>
       </div>
 
       <ConfirmDialog

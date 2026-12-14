@@ -52,7 +52,7 @@ export function ConfirmDialog({
         <button
           type="button"
           onClick={onCancel}
-          className="rounded-lg border border-white/15 px-3 py-2 text-sm text-neutral-300 transition hover:border-white/25 hover:bg-white/5"
+          className="rounded-lg border border-white/15 px-3 py-2 text-sm text-neutral-300 transition hover:border-white/25 hover:bg-white/5 active:scale-[0.98]"
         >
           {cancelLabel ?? t("common.cancel")}
         </button>
@@ -60,7 +60,7 @@ export function ConfirmDialog({
           type="button"
           onClick={onConfirm}
           disabled={confirmDisabled}
-          className={`rounded-lg px-3 py-2 text-sm font-medium transition disabled:opacity-40 ${
+          className={`rounded-lg px-3 py-2 text-sm font-medium transition active:scale-[0.98] disabled:opacity-40 ${
             destructive
               ? "bg-red-600 text-white hover:bg-red-500"
               : "bg-white text-neutral-950 hover:bg-neutral-200"
