@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { useDialogViewport } from "./useDialogViewport";
 
@@ -18,6 +19,7 @@ export const COLORS = [
 type NewHabit = { name: string; quota: number; color: string };
 
 export function CreateHabit({ onCreate }: { onCreate: (habit: NewHabit) => Promise<void> }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [name, setName] = useState("");
@@ -79,7 +81,7 @@ export function CreateHabit({ onCreate }: { onCreate: (habit: NewHabit) => Promi
         >
           <path d="M12 5v14M5 12h14" />
         </svg>
-        Hábito
+        {t("habit.new")}
       </button>
 
       <dialog
@@ -97,12 +99,12 @@ export function CreateHabit({ onCreate }: { onCreate: (habit: NewHabit) => Promi
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Nombre"
+            placeholder={t("common.name")}
             maxLength={80}
             className="w-full rounded-lg bg-white/5 px-3 py-2 text-sm outline-none ring-1 ring-white/10 focus:ring-white/30"
           />
 
-          <p className="mt-5 mb-2 text-xs text-neutral-400">Días por semana</p>
+          <p className="mt-5 mb-2 text-xs text-neutral-400">{t("common.daysPerWeek")}</p>
           <div className="grid grid-cols-7 gap-1">
             {Array.from({ length: 7 }, (_, i) => i + 1).map((n) => (
               <button
@@ -120,7 +122,7 @@ export function CreateHabit({ onCreate }: { onCreate: (habit: NewHabit) => Promi
             ))}
           </div>
 
-          <p className="mt-5 mb-2 text-xs text-neutral-400">Color</p>
+          <p className="mt-5 mb-2 text-xs text-neutral-400">{t("common.color")}</p>
           <div className="grid grid-cols-5 gap-2">
             {COLORS.map((c) => (
               <button
@@ -144,14 +146,14 @@ export function CreateHabit({ onCreate }: { onCreate: (habit: NewHabit) => Promi
               onClick={requestClose}
               className="rounded-lg border border-white/15 px-3 py-2 text-sm text-neutral-300 transition hover:border-white/25 hover:bg-white/5"
             >
-              Cancelar
+              {t("common.cancel")}
             </button>
             <button
               type="submit"
               disabled={busy || !name.trim()}
               className="flex-1 rounded-lg bg-white px-3 py-2 text-sm font-medium text-neutral-950 disabled:opacity-40"
             >
-              Crear
+              {t("common.create")}
             </button>
           </div>
         </form>
@@ -159,9 +161,9 @@ export function CreateHabit({ onCreate }: { onCreate: (habit: NewHabit) => Promi
 
       <ConfirmDialog
         open={confirmDiscard}
-        title="¿Descartar el hábito sin guardar?"
-        confirmLabel="Descartar"
-        cancelLabel="Seguir editando"
+        title={t("habit.discardTitle")}
+        confirmLabel={t("habit.discard")}
+        cancelLabel={t("habit.keepEditing")}
         onCancel={() => setConfirmDiscard(false)}
         onConfirm={() => {
           reset();

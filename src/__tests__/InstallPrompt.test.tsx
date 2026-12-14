@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import i18n from "../i18n";
 import { InstallPrompt, resetInstallPrompt } from "../InstallPrompt";
 
 const IPHONE_UA =
@@ -108,6 +109,20 @@ test("stays hidden when it was dismissed on an earlier visit", () => {
   fireInstallPrompt("accepted");
 
   expect(screen.queryByText("Instalar app")).toBeNull();
+});
+
+test("renders in the selected language", async () => {
+  await i18n.changeLanguage("en-US");
+  try {
+    fireInstallPrompt("accepted");
+    render(<InstallPrompt />);
+
+    expect(screen.getByText("Install app")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Install" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Dismiss" })).toBeTruthy();
+  } finally {
+    await i18n.changeLanguage("es-MX");
+  }
 });
 
 test("stays hidden when already running as an installed app", () => {

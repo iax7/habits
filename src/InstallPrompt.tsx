@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
@@ -37,6 +38,7 @@ export function resetInstallPrompt() {
 }
 
 export function InstallPrompt() {
+  const { t } = useTranslation();
   const [deferredPrompt, setDeferredPrompt] = useState(pendingPrompt);
   const [isIOS, setIsIOS] = useState(false);
   const [isInstalled, setIsInstalled] = useState(false);
@@ -102,14 +104,14 @@ export function InstallPrompt() {
               <path d="M12 15V3" />
             </svg>
             <div className="flex min-w-0 flex-col">
-              <span className="text-sm font-semibold">Instalar app</span>
+              <span className="text-sm font-semibold">{t("install.title")}</span>
               <span className="truncate text-xs text-neutral-400">
                 {isIOS ? (
                   <>
-                    Compartir → <strong>Añadir a pantalla de inicio</strong>
+                    {t("install.iosShare")} <strong>{t("install.iosAdd")}</strong>
                   </>
                 ) : (
-                  "Úsala como una app, sin navegador"
+                  t("install.subtitle")
                 )}
               </span>
             </div>
@@ -121,13 +123,13 @@ export function InstallPrompt() {
                 onClick={() => void install()}
                 className="rounded-lg bg-white px-3 py-1.5 text-sm font-medium text-neutral-950 transition hover:bg-neutral-200"
               >
-                Instalar
+                {t("install.action")}
               </button>
             )}
             <button
               type="button"
               onClick={dismiss}
-              aria-label="Descartar"
+              aria-label={t("install.dismiss")}
               className="text-sm text-neutral-500 transition hover:text-neutral-300"
             >
               ✕

@@ -1,8 +1,8 @@
 import confetti from "canvas-confetti";
 import { AnimatePresence, motion } from "motion/react";
+import { useTranslation } from "react-i18next";
+import { formatDayMonth, weekdayLabels } from "./dates";
 import type { Habit } from "./types";
-
-const DAY_LABELS = ["L", "M", "X", "J", "V", "S", "D"];
 
 type Props = {
   habit: Habit;
@@ -13,6 +13,8 @@ type Props = {
 };
 
 export function HabitCard({ habit, days, today, onToggle, onOpen }: Props) {
+  const { t, i18n } = useTranslation();
+  const dayLabels = weekdayLabels(i18n.language);
   const color = habit.color ?? "#22c55e";
   const count = habit.checkedDays.length;
   const progress = Math.min(count / habit.quota, 1);
@@ -54,7 +56,9 @@ export function HabitCard({ habit, days, today, onToggle, onOpen }: Props) {
           <div className="flex items-baseline justify-between gap-2">
             <h3 className="truncate font-medium">{habit.name}</h3>
             {habit.streak > 0 && (
-              <span className="shrink-0 text-xs text-neutral-300">🔥 {habit.streak} sem</span>
+              <span className="shrink-0 text-xs text-neutral-300">
+                {t("habit.streak", { count: habit.streak })}
+              </span>
             )}
           </div>
 
@@ -109,11 +113,14 @@ export function HabitCard({ habit, days, today, onToggle, onOpen }: Props) {
                         : "text-[10px] text-neutral-500"
                     }
                   >
-                    {DAY_LABELS[i]}
+                    {dayLabels[i]}
                   </span>
 
                   {checked ? (
-                    <div title={day} className="relative flex size-6 items-center justify-center">
+                    <div
+                      title={formatDayMonth(i18n.language, day)}
+                      className="relative flex size-6 items-center justify-center"
+                    >
                       <motion.svg
                         initial={{ scale: 0.5, opacity: 0 }}
                         animate={{ scale: 1, opacity: 1 }}
@@ -130,7 +137,7 @@ export function HabitCard({ habit, days, today, onToggle, onOpen }: Props) {
                     </div>
                   ) : (
                     <div
-                      title={day}
+                      title={formatDayMonth(i18n.language, day)}
                       className={`grid size-6 place-items-center rounded-full border text-[10px] tabular-nums ${
                         day === today
                           ? "border-neutral-300/50 font-semibold text-neutral-200"
@@ -159,6 +166,7 @@ function CheckButton({
   color: string;
   onToggle: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <motion.button
       type="button"
@@ -168,7 +176,7 @@ function CheckButton({
         onToggle();
       }}
       aria-pressed={checked}
-      aria-label={checked ? "Desmarcar" : "Marcar"}
+      aria-label={t(checked ? "habit.unmark" : "habit.mark")}
       whileTap={{ scale: 0.85 }}
       animate={checked ? { scale: [1, 1.18, 1] } : { scale: 1 }}
       transition={{ duration: 0.35, ease: "easeOut" }}

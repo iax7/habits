@@ -1,4 +1,7 @@
-export function Loading({ label = "Cargando…" }: { label?: string }) {
+import { useTranslation } from "react-i18next";
+
+export function Loading({ label }: { label?: string }) {
+  const { t } = useTranslation();
   return (
     <div className="flex flex-col items-center justify-center gap-4 py-24 text-center">
       <svg
@@ -22,12 +25,13 @@ export function Loading({ label = "Cargando…" }: { label?: string }) {
           strokeLinecap="round"
         />
       </svg>
-      <p className="text-lg font-medium text-neutral-200">{label}</p>
+      <p className="text-lg font-medium text-neutral-200">{label ?? t("common.loading")}</p>
     </div>
   );
 }
 
-export function LoadError({ label = "No se pudo cargar. Reintenta." }: { label?: string }) {
+export function LoadError({ label }: { label?: string }) {
+  const { t } = useTranslation();
   return (
     <div role="alert" className="flex flex-col items-center justify-center gap-4 py-24 text-center">
       <svg
@@ -48,20 +52,21 @@ export function LoadError({ label = "No se pudo cargar. Reintenta." }: { label?:
         <path d="M22 8.82a15 15 0 0 0-11.288-3.764" />
         <path d="m2 2 20 20" />
       </svg>
-      <p className="text-lg font-medium text-neutral-200">{label}</p>
+      <p className="text-lg font-medium text-neutral-200">{label ?? t("common.loadFailed")}</p>
     </div>
   );
 }
 
 export function OfflineEmpty({
-  label = "Sin conexión y sin datos guardados en este dispositivo.",
-  hint = "Conéctate una vez para empezar. Tus datos no se pierden.",
+  label,
+  hint,
   onRetry,
 }: {
   label?: string;
   hint?: string;
   onRetry?: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <div role="alert" className="flex flex-col items-center justify-center gap-4 py-24 text-center">
       <svg
@@ -82,15 +87,17 @@ export function OfflineEmpty({
         <path d="M22 8.82a15 15 0 0 0-11.288-3.764" />
         <path d="m2 2 20 20" />
       </svg>
-      <p className="text-lg font-medium text-neutral-200">{label}</p>
-      <p className="max-w-sm text-sm leading-relaxed text-neutral-400">{hint}</p>
+      <p className="text-lg font-medium text-neutral-200">{label ?? t("load.offlineNoDevice")}</p>
+      <p className="max-w-sm text-sm leading-relaxed text-neutral-400">
+        {hint ?? t("load.offlineHint")}
+      </p>
       {onRetry && (
         <button
           type="button"
           onClick={onRetry}
           className="rounded-full border border-white/15 px-4 py-2 text-sm text-neutral-200 transition hover:bg-white/5"
         >
-          Reintentar
+          {t("common.retry")}
         </button>
       )}
     </div>

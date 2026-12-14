@@ -21,11 +21,22 @@ const stateKey = (userId: number) => `habits.state.${userId}`;
 
 type Stored = { version: number; habits: HabitRecord[]; pending: Pending };
 
+export type SyncError =
+  | "sync.userGone"
+  | "sync.failed"
+  | "sync.habitSave"
+  | "sync.habitSaveRetry"
+  | "sync.editSave"
+  | "sync.editSaveRetry"
+  | "sync.checkSave"
+  | "sync.checkSaveRetry"
+  | "sync.deleteRetry";
+
 export type Status = {
   offline: boolean;
   syncing: boolean;
   pending: number;
-  error: string | null;
+  error: SyncError | null;
 };
 
 export class OfflineError extends Error {
@@ -39,7 +50,7 @@ export class OfflineError extends Error {
 
 let offline = false;
 let syncing = false;
-let lastError: string | null = null;
+let lastError: SyncError | null = null;
 const inFlight = new Map<number, Promise<boolean>>();
 const again = new Set<number>();
 const inflightCreates = new Set<number>();
@@ -324,9 +335,9 @@ async function runSync(userId: number, force = false): Promise<boolean> {
       offline = true;
       lastError = null;
     } else if (error instanceof OfflineError && error.status === 404) {
-      lastError = "Este usuario ya no existe.";
+      lastError = "sync.userGone";
     } else {
-      lastError = "No se pudo sincronizar. Se reintentará.";
+      lastError = "sync.failed";
     }
     return false;
   } finally {
@@ -349,8 +360,8 @@ function replaceBase(userId: number, habits: HabitRecord[]) {
 }
 
 /** Sends every pending change. Returns the message for anything that could not be saved. */
-async function flush(userId: number, snapshot: Stored): Promise<string | null> {
-  let error: string | null = null;
+async function flush(userId: number, snapshot: Stored): Promise<SyncError | null> {
+  let error: SyncError | null = null;
   const createdNow = new Set<number>();
 
   for (const key of Object.keys(snapshot.pending.creates)) {
@@ -377,11 +388,11 @@ async function flush(userId: number, snapshot: Stored): Promise<string | null> {
             if (check.startsWith(`${id}:`)) delete stored.pending.checks[check];
           }
         });
-        error = "Un hábito no se pudo guardar.";
+        error = "sync.habitSave";
       } else if (isNetworkError(caught)) {
         throw caught;
       } else {
-        error = "Un hábito no se pudo guardar. Se reintentará.";
+        error = "sync.habitSaveRetry";
       }
     } finally {
       inflightCreates.delete(id);
@@ -402,11 +413,11 @@ async function flush(userId: number, snapshot: Stored): Promise<string | null> {
         update(userId, (stored) => {
           delete stored.pending.edits[id];
         });
-        error = "Un cambio no se pudo guardar.";
+        error = "sync.editSave";
       } else if (isNetworkError(caught)) {
         throw caught;
       } else {
-        error = "Un cambio no se pudo guardar. Se reintentará.";
+        error = "sync.editSaveRetry";
       }
     }
   }
@@ -425,11 +436,11 @@ async function flush(userId: number, snapshot: Stored): Promise<string | null> {
         update(userId, (stored) => {
           delete stored.pending.checks[key];
         });
-        error = "Un registro no se pudo guardar.";
+        error = "sync.checkSave";
       } else if (isNetworkError(caught)) {
         throw caught;
       } else {
-        error = "Un registro no se pudo guardar. Se reintentará.";
+        error = "sync.checkSaveRetry";
       }
     }
   }
@@ -441,7 +452,7 @@ async function flush(userId: number, snapshot: Stored): Promise<string | null> {
     } catch (caught) {
       if (isNetworkError(caught)) throw caught;
       if (!isPermanent(caught)) {
-        error = "Un hábito no se pudo eliminar. Se reintentará.";
+        error = "sync.deleteRetry";
         continue;
       }
       // 404 or another 4xx: the habit is already gone as far as this device cares.

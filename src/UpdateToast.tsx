@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 
 const KEY = "habits.build";
 
@@ -25,6 +26,7 @@ export function checkUpdated(now: Build): boolean {
 }
 
 export function UpdateToast({ initiallyVisible }: { initiallyVisible: boolean }) {
+  const { t } = useTranslation();
   const [visible, setVisible] = useState(initiallyVisible);
 
   useEffect(() => {
@@ -44,7 +46,7 @@ export function UpdateToast({ initiallyVisible }: { initiallyVisible: boolean })
           exit={{ opacity: 0, y: -12 }}
           className="fixed inset-x-4 top-4 z-50 mx-auto w-fit cursor-pointer rounded-full border border-white/15 bg-neutral-900 px-4 py-2 text-sm text-neutral-200 shadow-2xl"
         >
-          Aplicación actualizada
+          {t("update.ready")}
         </motion.div>
       )}
     </AnimatePresence>

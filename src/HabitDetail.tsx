@@ -1,5 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import {
   Bar,
   BarChart,
@@ -18,24 +20,9 @@ import { ArrowButton } from "./ArrowButton";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { EditHabit } from "./EditHabit";
 import { Loading } from "./Loading";
+import { formatDayMonth, formatMonth, monthLabels, weekdayLabels, weekdayNames } from "./dates";
 import type { HabitDetail as HabitDetailData } from "./types";
 
-const DAY_LABELS = ["L", "M", "X", "J", "V", "S", "D"];
-const DAY_NAMES = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
-const MONTH_LABELS = [
-  "ene",
-  "feb",
-  "mar",
-  "abr",
-  "may",
-  "jun",
-  "jul",
-  "ago",
-  "sep",
-  "oct",
-  "nov",
-  "dic",
-];
 const AXIS_TICK = { fill: "#a3a3a3", fontSize: 10 };
 const TOOLTIP_STYLE = {
   background: "#171717",
@@ -52,15 +39,16 @@ const SLIDE_VARIANTS = {
   exit: (dir: number) => ({ x: `${dir * -100}%` }),
 };
 
-const PERIODS = [
-  { value: "semana", label: "Semana" },
-  { value: "mes", label: "Mes" },
-  { value: "trimestre", label: "Trimestre" },
-  { value: "cuatrimestre", label: "Cuatrimestre" },
-  { value: "año", label: "Año" },
-] as const;
+const PERIODS = ["week", "month", "quarter", "fourMonth", "year"] as const;
+const PERIOD_LABELS = {
+  week: "detail.period.week",
+  month: "detail.period.month",
+  quarter: "detail.period.quarter",
+  fourMonth: "detail.period.fourMonth",
+  year: "detail.period.year",
+} as const;
 
-type Period = (typeof PERIODS)[number]["value"];
+type Period = (typeof PERIODS)[number];
 
 type Props = {
   id: number;
@@ -76,6 +64,10 @@ export function HabitDetail({ id, onBack, onChanged }: Props) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const { t, i18n } = useTranslation();
+  const locale = i18n.language;
+  const dayLabels = weekdayLabels(locale);
+  const dayNames = weekdayNames(locale);
 
   const load = useCallback(async () => {
     try {
@@ -143,7 +135,7 @@ export function HabitDetail({ id, onBack, onChanged }: Props) {
       onChanged();
       onBack();
     } catch {
-      setDeleteError("No se pudo eliminar. Intenta de nuevo.");
+      setDeleteError(t("detail.deleteFailed"));
     } finally {
       setDeleting(false);
     }
@@ -153,7 +145,7 @@ export function HabitDetail({ id, onBack, onChanged }: Props) {
     return (
       <main className="min-h-dvh bg-neutral-950 text-neutral-100">
         <div className="mx-auto max-w-xl px-4 py-8">
-          <ArrowButton onClick={onBack} label="Volver" />
+          <ArrowButton onClick={onBack} label={t("common.back")} />
           {error ? <LoadError notFound={error.notFound} /> : <Loading />}
         </div>
       </main>
@@ -162,7 +154,7 @@ export function HabitDetail({ id, onBack, onChanged }: Props) {
 
   const color = detail.color ?? "#22c55e";
   const monthPct = monthProgress(detail);
-  const weekdays = weekdayPattern(detail);
+  const weekdays = weekdayPattern(detail, dayLabels, dayNames);
   const ranked = weekdays.filter((day) => day.count > 0);
   const hardest = [...ranked].sort((a, b) => a.pct - b.pct || b.total - a.total)[0];
   const best = [...ranked].sort((a, b) => b.pct - a.pct || b.count - a.count)[0];
@@ -179,11 +171,12 @@ export function HabitDetail({ id, onBack, onChanged }: Props) {
 
       <div className="relative mx-auto max-w-xl space-y-4 px-4 py-8">
         <header className="flex items-center gap-3">
-          <ArrowButton onClick={onBack} label="Volver" />
+          <ArrowButton onClick={onBack} label={t("common.back")} />
           <div className="min-w-0">
             <h1 className="truncate text-2xl font-semibold tracking-tight">{detail.name}</h1>
             <p className="text-sm text-neutral-400">
-              {detail.quota} días/semana · {detail.checkedDays.length} registros
+              {t("detail.quota", { count: detail.quota })} ·{" "}
+              {t("detail.checkCount", { count: detail.checkedDays.length })}
             </p>
           </div>
           <div className="ml-auto">
@@ -191,28 +184,36 @@ export function HabitDetail({ id, onBack, onChanged }: Props) {
           </div>
         </header>
 
-        <p className="text-sm text-neutral-300">{motivation(detail, thisWeek)}</p>
+        <p className="text-sm text-neutral-300">{motivation(detail, thisWeek, t)}</p>
 
         <div className="grid grid-cols-3 gap-2">
-          <Stat label="Racha" value={detail.streak} suffix="sem" color={color} />
-          <Stat label="Récord" value={detail.bestStreak} suffix="sem" color={color} />
-          <Stat label="Este mes" value={monthPct} suffix="%" color={color} />
+          <Stat
+            label={t("detail.streak")}
+            value={detail.streak}
+            suffix={t("common.weekAbbr")}
+            color={color}
+          />
+          <Stat
+            label={t("detail.record")}
+            value={detail.bestStreak}
+            suffix={t("common.weekAbbr")}
+            color={color}
+          />
+          <Stat label={t("detail.thisMonth")} value={monthPct} suffix="%" color={color} />
         </div>
 
         <Card>
-          <CardTitle>Últimos 6 meses</CardTitle>
+          <CardTitle>{t("detail.lastSixMonths")}</CardTitle>
           <Heatmap detail={detail} color={color} />
         </Card>
 
         <Card>
-          <CardTitle>Marcar un día</CardTitle>
+          <CardTitle>{t("detail.markDay")}</CardTitle>
           <Calendar detail={detail} color={color} onToggle={toggle} />
         </Card>
 
         <Card>
-          <CardTitle help="Para cada día de la semana, el % de sus fechas que marcaste desde tu primer registro. Si tu cuota es menor a 7, los días de descanso también bajan el número.">
-            Días de la semana
-          </CardTitle>
+          <CardTitle help={t("detail.weekdaysHelp")}>{t("detail.weekdays")}</CardTitle>
           <ResponsiveContainer width="100%" height={120}>
             <BarChart data={weekdays} margin={{ top: 18, right: 4, left: -24, bottom: 0 }}>
               <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
@@ -229,7 +230,7 @@ export function HabitDetail({ id, onBack, onChanged }: Props) {
                 contentStyle={TOOLTIP_STYLE}
                 labelStyle={{ color: "#e5e5e5" }}
                 cursor={{ fill: "rgba(255,255,255,0.04)" }}
-                formatter={(value) => [`${value}%`, "cumplido"]}
+                formatter={(value) => [`${value}%`, t("detail.met")]}
               />
               <Bar dataKey="pct" fill={color} radius={[4, 4, 0, 0]} minPointSize={2}>
                 <LabelList
@@ -247,13 +248,17 @@ export function HabitDetail({ id, onBack, onChanged }: Props) {
             <div className="mt-3 grid grid-cols-2 gap-2 border-t border-white/5 pt-3">
               <div>
                 <p className="text-[10px] tracking-wide text-neutral-500 uppercase">
-                  Día que te cuesta más
+                  {t("detail.hardestDay")}
                 </p>
                 <p className="text-sm text-neutral-100">{hardest.name}</p>
               </div>
               <div>
-                <p className="text-[10px] tracking-wide text-neutral-500 uppercase">El mejor día</p>
-                <p className="text-sm text-neutral-100">los {best.name}</p>
+                <p className="text-[10px] tracking-wide text-neutral-500 uppercase">
+                  {t("detail.bestDay")}
+                </p>
+                <p className="text-sm text-neutral-100">
+                  {t("detail.bestDayValue", { day: best.name })}
+                </p>
               </div>
             </div>
           )}
@@ -262,11 +267,9 @@ export function HabitDetail({ id, onBack, onChanged }: Props) {
         <HistoryCard detail={detail} color={color} />
 
         <Card>
-          <CardTitle>Administrar</CardTitle>
+          <CardTitle>{t("detail.manage")}</CardTitle>
           <p className="text-sm text-neutral-400">
-            {detail.archivedAt
-              ? "Archivado: no aparece en la lista principal."
-              : "Archivar lo quita de la lista principal y conserva su historial."}
+            {t(detail.archivedAt ? "detail.archivedNote" : "detail.archiveNote")}
           </p>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <button
@@ -275,7 +278,7 @@ export function HabitDetail({ id, onBack, onChanged }: Props) {
               disabled={archiving}
               className="rounded-lg border border-white/15 px-3 py-2 text-sm text-neutral-200 transition hover:border-white/25 hover:bg-white/5 disabled:opacity-40"
             >
-              {detail.archivedAt ? "Desarchivar" : "Archivar"}
+              {t(detail.archivedAt ? "detail.unarchive" : "detail.archive")}
             </button>
             <button
               type="button"
@@ -285,7 +288,7 @@ export function HabitDetail({ id, onBack, onChanged }: Props) {
               }}
               className="rounded-lg bg-red-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-red-500"
             >
-              Eliminar
+              {t("common.delete")}
             </button>
           </div>
         </Card>
@@ -294,11 +297,9 @@ export function HabitDetail({ id, onBack, onChanged }: Props) {
       <ConfirmDialog
         open={pendingDay !== null}
         title={
-          pendingDay
-            ? `¿Marcar el ${longDate(pendingDay)}? Es un día pasado; registrarlo el mismo día es más confiable.`
-            : ""
+          pendingDay ? t("detail.markPastTitle", { date: formatDayMonth(locale, pendingDay) }) : ""
         }
-        confirmLabel="Sí, marcar"
+        confirmLabel={t("detail.confirmMark")}
         onCancel={() => setPendingDay(null)}
         onConfirm={() => {
           const day = pendingDay;
@@ -309,8 +310,8 @@ export function HabitDetail({ id, onBack, onChanged }: Props) {
 
       <ConfirmDialog
         open={confirmDelete}
-        title={`¿Eliminar "${detail.name}" con todo su historial? Esta acción no se puede deshacer.`}
-        confirmLabel="Eliminar"
+        title={t("detail.deleteTitle", { name: detail.name })}
+        confirmLabel={t("common.delete")}
         destructive
         confirmDisabled={deleting}
         onCancel={() => setConfirmDelete(false)}
@@ -323,19 +324,20 @@ export function HabitDetail({ id, onBack, onChanged }: Props) {
 }
 
 function LoadError({ notFound }: { notFound: boolean }) {
+  const { t } = useTranslation();
   return (
     <div
       role="alert"
       className="mt-6 rounded-2xl bg-red-500/10 p-6 text-center ring-1 ring-red-500/30 backdrop-blur"
     >
-      <p className="text-5xl font-bold tracking-tight text-red-300">{notFound ? "404" : "¡Ups!"}</p>
+      <p className="text-5xl font-bold tracking-tight text-red-300">
+        {notFound ? "404" : t("detail.oops")}
+      </p>
       <h2 className="mt-3 text-base font-semibold text-red-200">
-        {notFound ? "No encontramos este hábito" : "No se pudo cargar el hábito"}
+        {t(notFound ? "detail.notFound" : "detail.loadFailed")}
       </h2>
       <p className="mt-1 text-sm leading-relaxed text-red-200/80">
-        {notFound
-          ? "Puede que se haya eliminado o que el enlace esté mal."
-          : "Revisa tu conexión y vuelve a intentarlo."}
+        {t(notFound ? "detail.notFoundBody" : "detail.loadFailedBody")}
       </p>
     </div>
   );
@@ -374,11 +376,12 @@ function CardTitle({
 }
 
 function HelpTip({ text }: { text: string }) {
+  const { t } = useTranslation();
   return (
     <span className="group relative inline-flex">
       <button
         type="button"
-        aria-label="Explicación de la gráfica"
+        aria-label={t("detail.chartHelp")}
         className="grid size-7 shrink-0 place-items-center rounded-full border border-white/15 text-neutral-400 transition hover:bg-white/5 hover:text-neutral-100"
       >
         <svg
@@ -425,6 +428,8 @@ function Stat({
 }
 
 function Heatmap({ detail, color }: { detail: HabitDetailData; color: string }) {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.language;
   const checked = useMemo(() => new Set(detail.checkedDays), [detail.checkedDays]);
   const weeks = useMemo(() => {
     const start = addDays(mondayOf(detail.today), -7 * 25);
@@ -435,6 +440,7 @@ function Heatmap({ detail, color }: { detail: HabitDetailData; color: string }) 
 
   // Labels the month on the week that crosses it, like GitHub.
   const months = useMemo(() => {
+    const labels = monthLabels(locale);
     let previous = "";
     return weeks.map((week) => {
       const first = week[0].slice(0, 7);
@@ -442,9 +448,9 @@ function Heatmap({ detail, color }: { detail: HabitDetailData; color: string }) 
       const month = last > first ? last : first;
       if (month === previous) return "";
       previous = month;
-      return MONTH_LABELS[Number(month.slice(5, 7)) - 1];
+      return labels[Number(month.slice(5, 7)) - 1];
     });
-  }, [weeks]);
+  }, [weeks, locale]);
 
   return (
     <div className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1">
@@ -458,8 +464,8 @@ function Heatmap({ detail, color }: { detail: HabitDetailData; color: string }) 
       </div>
 
       <div className="grid grid-rows-7 gap-[3px] text-[9px] leading-none text-neutral-600">
-        {DAY_LABELS.map((label, i) => (
-          <span key={label} className="flex items-center justify-end">
+        {weekdayLabels(locale).map((label, i) => (
+          <span key={i} className="flex items-center justify-end">
             {i === 0 || i === 2 || i === 4 ? label : ""}
           </span>
         ))}
@@ -472,7 +478,13 @@ function Heatmap({ detail, color }: { detail: HabitDetailData; color: string }) 
           return (
             <div
               key={day}
-              title={future ? undefined : `${day} · ${isChecked ? "hecho" : "sin marcar"}`}
+              title={
+                future
+                  ? undefined
+                  : `${formatDayMonth(locale, day)} · ${t(
+                      isChecked ? "detail.dayDone" : "detail.dayNotChecked",
+                    )}`
+              }
               className="aspect-square rounded-[2px]"
               style={{
                 backgroundColor: isChecked
@@ -501,17 +513,15 @@ function Calendar({
   color: string;
   onToggle: (day: string) => void;
 }) {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.language;
   const [month, setMonth] = useState(detail.today.slice(0, 7));
   const [direction, setDirection] = useState(1);
   const checked = useMemo(() => new Set(detail.checkedDays), [detail.checkedDays]);
   const [year, monthNumber] = month.split("-").map(Number);
   const offset = (new Date(`${month}-01T12:00:00Z`).getUTCDay() + 6) % 7;
   const daysInMonth = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
-  const label = new Date(`${month}-01T12:00:00Z`).toLocaleDateString("es", {
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+  const label = formatMonth(locale, month);
   const monthTotal = useMemo(
     () => detail.checkedDays.filter((day) => day.startsWith(month)).length,
     [detail.checkedDays, month],
@@ -528,7 +538,7 @@ function Calendar({
     <>
       <div className="mx-auto max-w-sm">
         <div className="mb-2 flex items-center justify-between">
-          <ArrowButton onClick={() => go(-1)} label="Mes anterior" />
+          <ArrowButton onClick={() => go(-1)} label={t("detail.monthPrev")} />
           <div className="relative flex-1 overflow-hidden text-center">
             <AnimatePresence initial={false} custom={direction} mode="popLayout">
               <motion.p
@@ -547,7 +557,7 @@ function Calendar({
           </div>
           <ArrowButton
             onClick={() => go(1)}
-            label="Mes siguiente"
+            label={t("detail.monthNext")}
             direction="right"
             disabled={!canGoNext}
           />
@@ -566,8 +576,8 @@ function Calendar({
               className="w-full"
             >
               <div className="grid grid-cols-7 gap-1 text-center text-xs text-neutral-500">
-                {DAY_LABELS.map((label) => (
-                  <span key={label}>{label}</span>
+                {weekdayLabels(locale).map((label, i) => (
+                  <span key={i}>{label}</span>
                 ))}
               </div>
 
@@ -600,7 +610,7 @@ function Calendar({
                       onClick={() => onToggle(day)}
                       whileTap={allowed ? { scale: 0.88 } : undefined}
                       aria-pressed={isChecked}
-                      aria-label={day}
+                      aria-label={formatDayMonth(locale, day)}
                       className={`grid aspect-square place-items-center text-sm tabular-nums transition-colors ${radius} ${
                         isChecked
                           ? "font-semibold text-neutral-950"
@@ -629,7 +639,9 @@ function Calendar({
       </div>
 
       <div className="mt-3 border-t border-white/5 pt-3">
-        <p className="text-[10px] tracking-wide text-neutral-500 uppercase">Registros del mes</p>
+        <p className="text-[10px] tracking-wide text-neutral-500 uppercase">
+          {t("detail.monthChecks")}
+        </p>
         <p className="text-sm tabular-nums text-neutral-100">{monthTotal}</p>
       </div>
     </>
@@ -639,13 +651,17 @@ function Calendar({
 type HistoryPoint = { label: string; count: number; expected: number };
 
 function HistoryCard({ detail, color }: { detail: HabitDetailData; color: string }) {
-  const [period, setPeriod] = useState<Period>("mes");
-  const data = useMemo(() => historyPoints(detail, period), [detail, period]);
+  const { t, i18n } = useTranslation();
+  const [period, setPeriod] = useState<Period>("month");
+  const data = useMemo(
+    () => historyPoints(detail, period, i18n.language, t),
+    [detail, period, i18n.language, t],
+  );
 
   return (
     <Card>
       <CardTitle action={<PeriodSelect period={period} onChange={setPeriod} />}>
-        Historial
+        {t("detail.history")}
       </CardTitle>
       <ResponsiveContainer width="100%" height={180}>
         <ComposedChart
@@ -669,13 +685,19 @@ function HistoryCard({ detail, color }: { detail: HabitDetailData; color: string
             cursor={{ fill: "rgba(255,255,255,0.04)", stroke: "none" }}
             labelFormatter={(label) => String(label).replace("\n", " ")}
           />
-          <Bar dataKey="count" name="hechos" fill={color} radius={[3, 3, 0, 0]} maxBarSize={40}>
+          <Bar
+            dataKey="count"
+            name={t("detail.seriesDone")}
+            fill={color}
+            radius={[3, 3, 0, 0]}
+            maxBarSize={40}
+          >
             <LabelList dataKey="count" position="top" fill="#d4d4d4" fontSize={9} />
           </Bar>
           <Line
             type="monotone"
             dataKey="expected"
-            name="mínimo"
+            name={t("detail.seriesMinimum")}
             stroke={color}
             strokeDasharray="4 4"
             strokeOpacity={0.6}
@@ -696,8 +718,9 @@ function PeriodSelect({
   period: Period;
   onChange: (period: Period) => void;
 }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  const current = PERIODS.find((option) => option.value === period)?.label;
+  const current = t(PERIOD_LABELS[period]);
 
   return (
     <div className="relative">
@@ -722,26 +745,26 @@ function PeriodSelect({
         <>
           <button
             type="button"
-            aria-label="Cerrar menú"
+            aria-label={t("common.closeMenu")}
             onClick={() => setOpen(false)}
             className="fixed inset-0 z-10 cursor-default"
           />
           <div className="absolute right-0 z-20 mt-1 w-32 rounded-lg bg-neutral-800 p-1 shadow-xl ring-1 ring-white/10">
             {PERIODS.map((option) => (
               <button
-                key={option.value}
+                key={option}
                 type="button"
                 onClick={() => {
-                  onChange(option.value);
+                  onChange(option);
                   setOpen(false);
                 }}
                 className={`block w-full rounded-md px-2 py-1.5 text-left text-xs transition ${
-                  option.value === period
+                  option === period
                     ? "bg-white/10 text-neutral-100"
                     : "text-neutral-400 hover:bg-white/5"
                 }`}
               >
-                {option.label}
+                {t(PERIOD_LABELS[option])}
               </button>
             ))}
           </div>
@@ -776,10 +799,16 @@ function HistoryTick({
   );
 }
 
-function historyPoints(detail: HabitDetailData, period: Period): HistoryPoint[] {
+function historyPoints(
+  detail: HabitDetailData,
+  period: Period,
+  locale: string,
+  t: TFunction,
+): HistoryPoint[] {
   const checked = detail.checkedDays;
+  const months = monthLabels(locale);
 
-  if (period === "semana") {
+  if (period === "week") {
     const current = mondayOf(detail.today);
     let previousMonth = "";
     return Array.from({ length: 12 }, (_, i) => {
@@ -788,7 +817,7 @@ function historyPoints(detail: HabitDetailData, period: Period): HistoryPoint[] 
       const month = start.slice(0, 7);
       const day = String(Number(start.slice(8, 10)));
       const label =
-        month === previousMonth ? day : `${day}\n${MONTH_LABELS[Number(start.slice(5, 7)) - 1]}`;
+        month === previousMonth ? day : `${day}\n${months[Number(start.slice(5, 7)) - 1]}`;
       previousMonth = month;
       return {
         label,
@@ -798,7 +827,7 @@ function historyPoints(detail: HabitDetailData, period: Period): HistoryPoint[] 
     });
   }
 
-  if (period === "mes") {
+  if (period === "month") {
     const [year, month] = detail.today.split("-").map(Number);
     return withYears(
       Array.from({ length: 12 }, (_, i) => {
@@ -809,7 +838,7 @@ function historyPoints(detail: HabitDetailData, period: Period): HistoryPoint[] 
           .toISOString()
           .slice(0, 10);
         return {
-          label: MONTH_LABELS[date.getUTCMonth()],
+          label: months[date.getUTCMonth()],
           year: date.getUTCFullYear(),
           count: checked.filter((day) => day.startsWith(key)).length,
           expected: expectedCount(detail, start, end),
@@ -818,7 +847,7 @@ function historyPoints(detail: HabitDetailData, period: Period): HistoryPoint[] 
     );
   }
 
-  if (period === "trimestre") {
+  if (period === "quarter") {
     const [year, month] = detail.today.split("-").map(Number);
     const currentQuarterStart = Math.floor((month - 1) / 3) * 3;
     return withYears(
@@ -829,7 +858,7 @@ function historyPoints(detail: HabitDetailData, period: Period): HistoryPoint[] 
         const start = date.toISOString().slice(0, 10);
         const end = new Date(Date.UTC(quarterYear, quarter * 3, 0)).toISOString().slice(0, 10);
         return {
-          label: `T${quarter}`,
+          label: t("detail.quarterLabel", { n: quarter }),
           year: quarterYear,
           count: checked.filter((day) => day >= start && day <= end).length,
           expected: expectedCount(detail, start, end),
@@ -838,7 +867,7 @@ function historyPoints(detail: HabitDetailData, period: Period): HistoryPoint[] 
     );
   }
 
-  if (period === "cuatrimestre") {
+  if (period === "fourMonth") {
     const [year, month] = detail.today.split("-").map(Number);
     const currentStart = Math.floor((month - 1) / 4) * 4;
     return withYears(
@@ -849,7 +878,7 @@ function historyPoints(detail: HabitDetailData, period: Period): HistoryPoint[] 
         const start = date.toISOString().slice(0, 10);
         const end = new Date(Date.UTC(periodYear, index * 4 + 4, 0)).toISOString().slice(0, 10);
         return {
-          label: `C${index + 1}`,
+          label: t("detail.fourMonthLabel", { n: index + 1 }),
           year: periodYear,
           count: checked.filter((day) => day >= start && day <= end).length,
           expected: expectedCount(detail, start, end),
@@ -889,7 +918,7 @@ function withYears(
   });
 }
 
-function weekdayPattern(detail: HabitDetailData) {
+function weekdayPattern(detail: HabitDetailData, labels: string[], names: string[]) {
   const checked = new Set(detail.checkedDays);
   const totals = [0, 0, 0, 0, 0, 0, 0];
   const done = [0, 0, 0, 0, 0, 0, 0];
@@ -904,9 +933,9 @@ function weekdayPattern(detail: HabitDetailData) {
     if (checked.has(day)) done[index]++;
   }
 
-  return DAY_LABELS.map((label, i) => ({
+  return labels.map((label, i) => ({
     label,
-    name: DAY_NAMES[i],
+    name: names[i],
     count: done[i],
     total: totals[i],
     pct: totals[i] ? Math.round((done[i] / totals[i]) * 100) : 0,
@@ -920,28 +949,19 @@ function monthProgress(detail: HabitDetailData) {
   return Math.round((done / elapsed) * 100);
 }
 
-function motivation(detail: HabitDetailData, thisWeek: number) {
+function motivation(detail: HabitDetailData, thisWeek: number, t: TFunction) {
   if (detail.bestStreak === 0) {
     const missing = detail.quota - thisWeek;
-    if (missing <= 0) return "Semana cumplida. Vamos por la siguiente.";
-    return `Te ${missing === 1 ? "falta 1 día" : `faltan ${missing} días`} esta semana para empezar la racha.`;
+    if (missing <= 0) return t("detail.motivation.done");
+    return t("detail.motivation.missing", { count: missing });
   }
-  if (detail.streak >= detail.bestStreak) return "Estás en tu mejor racha. No la dejes.";
-  if (detail.streak === 0)
-    return `Tu récord es de ${detail.bestStreak} semanas. Hay que retomarla.`;
+  if (detail.streak >= detail.bestStreak) return t("detail.motivation.best");
+  if (detail.streak === 0) return t("detail.motivation.record", { count: detail.bestStreak });
   const missing = detail.bestStreak - detail.streak;
-  return `Estás a ${missing} ${missing === 1 ? "semana" : "semanas"} de empatar tu récord.`;
+  return t("detail.motivation.tie", { count: missing });
 }
 
 function shiftMonth(month: string, delta: number) {
   const [year, monthNumber] = month.split("-").map(Number);
   return new Date(Date.UTC(year, monthNumber - 1 + delta, 1)).toISOString().slice(0, 7);
-}
-
-function longDate(day: string) {
-  return new Date(`${day}T12:00:00Z`).toLocaleDateString("es", {
-    day: "numeric",
-    month: "long",
-    timeZone: "UTC",
-  });
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { COLORS } from "./CreateHabit";
 import type { HabitDetail } from "./types";
 import { useDialogViewport } from "./useDialogViewport";
@@ -11,6 +12,7 @@ type Props = {
 };
 
 export function EditHabit({ habit, onSave }: Props) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(habit.name);
   const [quota, setQuota] = useState(habit.quota);
@@ -51,7 +53,7 @@ export function EditHabit({ habit, onSave }: Props) {
       <button
         type="button"
         onClick={start}
-        aria-label="Editar hábito"
+        aria-label={t("habit.edit")}
         className="grid size-10 shrink-0 place-items-center rounded-full border border-white/15 text-neutral-200 transition hover:bg-white/5"
       >
         <svg
@@ -80,17 +82,17 @@ export function EditHabit({ habit, onSave }: Props) {
         className="m-auto max-h-[calc(100dvh-1rem)] w-[min(22rem,90vw)] overflow-y-auto rounded-2xl border-0 bg-neutral-900 p-6 text-neutral-100 shadow-2xl ring-1 ring-white/10"
       >
         <form onSubmit={submit}>
-          <p className="mb-3 text-sm font-medium">Editar hábito</p>
+          <p className="mb-3 text-sm font-medium">{t("habit.edit")}</p>
 
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Nombre"
+            placeholder={t("common.name")}
             maxLength={80}
             className="w-full rounded-lg bg-white/5 px-3 py-2 text-sm outline-none ring-1 ring-white/10 focus:ring-white/30"
           />
 
-          <p className="mt-5 mb-2 text-xs text-neutral-400">Días por semana</p>
+          <p className="mt-5 mb-2 text-xs text-neutral-400">{t("common.daysPerWeek")}</p>
           <div className="grid grid-cols-7 gap-1">
             {Array.from({ length: 7 }, (_, i) => i + 1).map((n) => (
               <button
@@ -108,7 +110,7 @@ export function EditHabit({ habit, onSave }: Props) {
             ))}
           </div>
 
-          <p className="mt-5 mb-2 text-xs text-neutral-400">Color</p>
+          <p className="mt-5 mb-2 text-xs text-neutral-400">{t("common.color")}</p>
           <div className="grid grid-cols-5 gap-2">
             {COLORS.map((c) => (
               <button
@@ -132,14 +134,14 @@ export function EditHabit({ habit, onSave }: Props) {
               onClick={() => setOpen(false)}
               className="rounded-lg border border-white/15 px-3 py-2 text-sm text-neutral-300 transition hover:border-white/25 hover:bg-white/5"
             >
-              Cancelar
+              {t("common.cancel")}
             </button>
             <button
               type="submit"
               disabled={busy || !name.trim()}
               className="flex-1 rounded-lg bg-white px-3 py-2 text-sm font-medium text-neutral-950 disabled:opacity-40"
             >
-              Guardar
+              {t("common.save")}
             </button>
           </div>
         </form>

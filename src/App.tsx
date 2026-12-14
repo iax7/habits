@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useState, type ComponentType } from "react";
+import { useTranslation } from "react-i18next";
 import {
   cachedState,
   cachedUsers,
@@ -16,6 +17,7 @@ import {
 } from "./api";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { CreateHabit } from "./CreateHabit";
+import { formatWeekdayDay } from "./dates";
 import { HabitCard } from "./HabitCard";
 import { InstallPrompt } from "./InstallPrompt";
 import { LoadError, Loading, OfflineEmpty } from "./Loading";
@@ -48,6 +50,7 @@ const settingsOpenFromPath = () => location.pathname === "/settings";
 const usersOpenFromPath = () => location.pathname === "/users";
 
 export default function App() {
+  const { t, i18n } = useTranslation();
   const [habitId, setHabitId] = useState(habitIdFromPath);
   const [settingsOpen, setSettingsOpen] = useState(settingsOpenFromPath);
   const [usersOpen, setUsersOpen] = useState(usersOpenFromPath);
@@ -58,7 +61,7 @@ export default function App() {
     days: string[];
     habits: Habit[];
   } | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const [pendingUnmark, setPendingUnmark] = useState<Habit | null>(null);
   const [HabitDetailView, setHabitDetailView] = useState<HabitDetailView | null>(null);
   const [status, setStatus] = useState<Status>({
@@ -108,9 +111,9 @@ export default function App() {
     try {
       const list = await getUsers();
       apply(list);
-      setError(null);
+      setFailed(false);
     } catch {
-      setError("No se pudo cargar. Reintenta.");
+      setFailed(true);
     }
   }, []);
 
@@ -135,9 +138,9 @@ export default function App() {
       try {
         const res = await getHabits(force);
         setState(res);
-        setError(null);
+        setFailed(false);
       } catch {
-        if (!cachedState(userId)) setError("No se pudo cargar. Reintenta.");
+        if (!cachedState(userId)) setFailed(true);
       }
     },
     [userId],
@@ -298,12 +301,9 @@ export default function App() {
       <main className="min-h-dvh bg-neutral-950 text-neutral-100">
         <div className="mx-auto max-w-xl px-4 py-8">
           {status.offline ? (
-            <OfflineEmpty
-              label="Sin conexión y sin usuarios guardados en este dispositivo."
-              onRetry={() => void loadUsers()}
-            />
-          ) : error ? (
-            <LoadError label={error} />
+            <OfflineEmpty label={t("load.offlineNoUsers")} onRetry={() => void loadUsers()} />
+          ) : failed ? (
+            <LoadError />
           ) : (
             <Loading />
           )}
@@ -376,7 +376,7 @@ export default function App() {
           <button
             type="button"
             onClick={openUsers}
-            aria-label="Cambiar de usuario"
+            aria-label={t("app.changeUser")}
             className="flex min-w-0 items-center gap-3 rounded-full text-left transition hover:opacity-80"
           >
             <UserAvatar user={user} />
@@ -388,8 +388,8 @@ export default function App() {
                 type="button"
                 onClick={() => void refresh(true)}
                 disabled={status.syncing}
-                aria-label="Sin conexión. Reintentar"
-                title="Sin conexión. Reintentar"
+                aria-label={t("status.offlineRetry")}
+                title={t("status.offlineRetry")}
                 className="grid size-10 shrink-0 place-items-center rounded-full border border-amber-400/30 text-amber-300 transition hover:bg-amber-400/10 disabled:opacity-50"
               >
                 <WifiOffIcon className="size-5" />
@@ -398,7 +398,7 @@ export default function App() {
             <button
               type="button"
               onClick={openSettings}
-              aria-label="Ajustes"
+              aria-label={t("app.settings")}
               className="grid size-10 shrink-0 place-items-center rounded-full border border-white/15 text-neutral-200 transition hover:bg-white/5"
             >
               <svg
@@ -425,52 +425,50 @@ export default function App() {
         </header>
 
         <p className="mb-6 text-sm text-neutral-400">
-          {state ? formatDate(state.today) : "…"}
+          {state ? formatWeekdayDay(i18n.language, state.today) : "…"}
           {total > 0 && (
             <>
               {" "}
-              · {done}/{total} hoy
+              · {done}/{total} {t("app.today")}
             </>
           )}
         </p>
 
-        {status.offline && (
+        {status.offline ? (
           <p className="mb-4 rounded-xl bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
-            Sin conexión
-            {status.pending > 0 &&
-              ` · ${status.pending} ${status.pending === 1 ? "cambio pendiente" : "cambios pendientes"}`}
-            . Se enviarán al recuperar la conexión.
+            {status.pending > 0
+              ? t("status.offlinePending", { count: status.pending })
+              : t("status.offline")}
           </p>
-        )}
-        {!status.offline && status.pending > 0 && (
-          <p className="mb-4 rounded-xl bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
-            {status.syncing ? "Sincronizando" : "Pendiente de enviar"} {status.pending}{" "}
-            {status.pending === 1 ? "cambio" : "cambios"}…
-          </p>
+        ) : (
+          status.pending > 0 && (
+            <p className="mb-4 rounded-xl bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
+              {t(status.syncing ? "status.syncing" : "status.queued", { count: status.pending })}
+            </p>
+          )
         )}
         {status.error && (
           <p className="mb-4 rounded-xl bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
-            {status.error}
+            {t(status.error)}
           </p>
         )}
-        {error && state && (
-          <p className="mb-4 rounded-xl bg-red-500/10 px-4 py-3 text-sm text-red-300">{error}</p>
+        {failed && state && (
+          <p className="mb-4 rounded-xl bg-red-500/10 px-4 py-3 text-sm text-red-300">
+            {t("common.loadFailed")}
+          </p>
         )}
 
         {!state ? (
           status.offline ? (
-            <OfflineEmpty
-              label="Sin conexión y sin datos guardados para este usuario."
-              onRetry={() => void refresh()}
-            />
-          ) : error ? (
+            <OfflineEmpty label={t("load.offlineNoData")} onRetry={() => void refresh()} />
+          ) : failed ? (
             <LoadError />
           ) : (
             <Loading />
           )
         ) : habits.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-white/15 p-10 text-center text-sm text-neutral-400">
-            Todavía no hay hábitos. Crea el primero.
+            {t("app.empty")}
           </div>
         ) : (
           <motion.ul layout className="space-y-3">
@@ -494,7 +492,7 @@ export default function App() {
 
       <ConfirmDialog
         open={pendingUnmark !== null}
-        title={pendingUnmark ? `¿Desmarcar "${pendingUnmark.name}" de hoy?` : ""}
+        title={pendingUnmark ? t("app.unmarkTitle", { name: pendingUnmark.name }) : ""}
         onCancel={() => setPendingUnmark(null)}
         onConfirm={() => {
           const habit = pendingUnmark;
@@ -527,13 +525,4 @@ function WifiOffIcon({ className }: { className?: string }) {
       <path d="m2 2 20 20" />
     </svg>
   );
-}
-
-function formatDate(day: string): string {
-  return new Date(`${day}T12:00:00Z`).toLocaleDateString("es", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    timeZone: "UTC",
-  });
 }

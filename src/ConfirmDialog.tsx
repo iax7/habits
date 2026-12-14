@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 
 type Props = {
   open: boolean;
@@ -15,14 +16,15 @@ type Props = {
 export function ConfirmDialog({
   open,
   title,
-  confirmLabel = "Sí, desmarcar",
-  cancelLabel = "Cancelar",
+  confirmLabel,
+  cancelLabel,
   confirmDisabled = false,
   destructive = false,
   onConfirm,
   onCancel,
   children,
 }: Props) {
+  const { t } = useTranslation();
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -52,7 +54,7 @@ export function ConfirmDialog({
           onClick={onCancel}
           className="rounded-lg border border-white/15 px-3 py-2 text-sm text-neutral-300 transition hover:border-white/25 hover:bg-white/5"
         >
-          {cancelLabel}
+          {cancelLabel ?? t("common.cancel")}
         </button>
         <button
           type="button"
@@ -64,7 +66,7 @@ export function ConfirmDialog({
               : "bg-white text-neutral-950 hover:bg-neutral-200"
           }`}
         >
-          {confirmLabel}
+          {confirmLabel ?? t("common.confirmUnmark")}
         </button>
       </div>
     </dialog>

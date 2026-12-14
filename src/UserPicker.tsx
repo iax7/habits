@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { createUser, updateUser } from "./api";
 import { ArrowButton } from "./ArrowButton";
 import type { User } from "./types";
@@ -17,6 +18,7 @@ type Props = {
 };
 
 export function UserPicker({ users, activeId, offline = false, onSelect, onSaved, onBack }: Props) {
+  const { t } = useTranslation();
   const [form, setForm] = useState<Form>(null);
 
   return (
@@ -24,22 +26,22 @@ export function UserPicker({ users, activeId, offline = false, onSelect, onSaved
       <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_top,rgba(34,197,94,0.08),transparent_60%)]" />
       <div className="relative mx-auto max-w-xl px-4 py-8">
         <header className="flex items-center gap-3">
-          {onBack && <ArrowButton onClick={onBack} label="Volver" />}
+          {onBack && <ArrowButton onClick={onBack} label={t("common.back")} />}
           <div className="min-w-0">
-            <h1 className="text-2xl font-semibold tracking-tight">¿Quién eres?</h1>
-            <p className="text-sm text-neutral-400">Elige un usuario para ver sus hábitos.</p>
+            <h1 className="text-2xl font-semibold tracking-tight">{t("users.title")}</h1>
+            <p className="text-sm text-neutral-400">{t("users.subtitle")}</p>
           </div>
         </header>
 
         {offline && (
           <p className="mt-4 rounded-xl bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
-            Sin conexión: puedes elegir un usuario, pero no crear ni editar.
+            {t("users.offline")}
           </p>
         )}
 
         {users.length === 0 ? (
           <p className="mt-6 rounded-2xl border border-dashed border-white/15 p-10 text-center text-sm text-neutral-400">
-            Todavía no hay usuarios. Crea el primero.
+            {t("users.empty")}
           </p>
         ) : (
           <ul className="mt-6 space-y-2">
@@ -60,14 +62,16 @@ export function UserPicker({ users, activeId, offline = false, onSelect, onSaved
                     <UserAvatar user={user} size={44} />
                     <span className="truncate font-medium">{user.name}</span>
                     {active && (
-                      <span className="ml-auto shrink-0 text-xs text-emerald-400">Activo</span>
+                      <span className="ml-auto shrink-0 text-xs text-emerald-400">
+                        {t("users.active")}
+                      </span>
                     )}
                   </button>
                   <button
                     type="button"
                     onClick={() => setForm({ user })}
                     disabled={offline}
-                    aria-label={`Editar ${user.name}`}
+                    aria-label={t("users.editAria", { name: user.name })}
                     className="grid size-10 shrink-0 place-items-center rounded-full text-neutral-400 transition hover:bg-white/5 hover:text-neutral-100 disabled:opacity-30 disabled:hover:bg-transparent"
                   >
                     <svg
@@ -106,7 +110,7 @@ export function UserPicker({ users, activeId, offline = false, onSelect, onSaved
           >
             <path d="M12 5v14M5 12h14" />
           </svg>
-          Nuevo usuario
+          {t("users.new")}
         </button>
       </div>
 
@@ -131,6 +135,7 @@ function UserForm({
   onClose: () => void;
   onSaved: (user: User, isNew: boolean) => void;
 }) {
+  const { t } = useTranslation();
   const open = form !== null;
   const editing = form?.user ?? null;
   const [name, setName] = useState("");
@@ -165,7 +170,7 @@ function UserForm({
       const saved = editing ? await updateUser(editing.id, body) : await createUser(body);
       onSaved(saved, !editing);
     } catch {
-      setError("No se pudo guardar. Revisa el correo e intenta de nuevo.");
+      setError(t("users.saveFailed"));
     } finally {
       setBusy(false);
     }
@@ -184,31 +189,31 @@ function UserForm({
       className="m-auto max-h-[calc(100dvh-1rem)] w-[min(22rem,90vw)] overflow-y-auto rounded-2xl border-0 bg-neutral-900 p-6 text-neutral-100 shadow-2xl ring-1 ring-white/10"
     >
       <form onSubmit={submit}>
-        <p className="mb-3 text-sm font-medium">{editing ? "Editar usuario" : "Nuevo usuario"}</p>
+        <p className="mb-3 text-sm font-medium">
+          {t(editing ? "users.editTitle" : "users.newTitle")}
+        </p>
 
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="Nombre"
+          placeholder={t("common.name")}
           maxLength={80}
           className="w-full rounded-lg bg-white/5 px-3 py-2 text-sm outline-none ring-1 ring-white/10 focus:ring-white/30"
         />
 
         <label className="mt-5 block text-xs text-neutral-400" htmlFor="user-email">
-          Correo
+          {t("common.email")}
         </label>
         <input
           id="user-email"
           type="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          placeholder="tu@correo.com (opcional)"
+          placeholder={t("users.emailPlaceholder")}
           maxLength={254}
           className="mt-2 w-full rounded-lg bg-white/5 px-3 py-2 text-sm outline-none ring-1 ring-white/10 focus:ring-white/30"
         />
-        <p className="mt-2 text-xs leading-relaxed text-neutral-500">
-          Solo se usa para la foto de perfil (Gravatar). No se muestra en la app.
-        </p>
+        <p className="mt-2 text-xs leading-relaxed text-neutral-500">{t("users.emailHint")}</p>
 
         {error && <p className="mt-3 text-sm text-red-300">{error}</p>}
 
@@ -218,14 +223,14 @@ function UserForm({
             onClick={onClose}
             className="rounded-lg border border-white/15 px-3 py-2 text-sm text-neutral-300 transition hover:border-white/25 hover:bg-white/5"
           >
-            Cancelar
+            {t("common.cancel")}
           </button>
           <button
             type="submit"
             disabled={busy || !name.trim()}
             className="flex-1 rounded-lg bg-white px-3 py-2 text-sm font-medium text-neutral-950 transition hover:bg-neutral-200 disabled:opacity-40"
           >
-            {editing ? "Guardar" : "Crear"}
+            {t(editing ? "common.save" : "common.create")}
           </button>
         </div>
       </form>
