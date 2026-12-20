@@ -1,7 +1,13 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import i18n from "../i18n";
-import { InstallPrompt, resetInstallPrompt } from "../InstallPrompt";
+import { InstallPrompt } from "../InstallPrompt";
+import { Settings } from "../Settings";
+import { resetInstallPrompt } from "../usePwaInstall";
+
+vi.mock("../build-info", () => ({
+  buildInfo: { version: "0.0.0", commit: "test", date: "2026-01-01T00:00:00.000Z" },
+}));
 
 const IPHONE_UA =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1";
@@ -83,6 +89,7 @@ test("hides when the prompt is dismissed", async () => {
   });
 
   await waitFor(() => expect(screen.queryByText("Instalar app")).toBeNull());
+  expect(localStorage.getItem("habits.installDismissedAt")).toBeTruthy();
 });
 
 test("tells iOS users how to add it to the home screen", () => {
@@ -131,4 +138,22 @@ test("stays hidden when already running as an installed app", () => {
   fireInstallPrompt("accepted");
 
   expect(screen.queryByText("Instalar app")).toBeNull();
+});
+
+test("offers installation from settings and reflects the installed state", async () => {
+  const user = { id: 1, name: "Ada", email: null, avatarUrl: null };
+  render(
+    <Settings user={user} onBack={() => {}} onImported={async () => {}} onDeleted={() => {}} />,
+  );
+  expect(screen.getByText("La instalación no está disponible en este navegador.")).toBeTruthy();
+
+  const { prompt } = fireInstallPrompt("accepted");
+  expect(screen.getByText(/Instala Hábitos en este dispositivo/)).toBeTruthy();
+
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Instalar" }));
+  });
+
+  expect(prompt).toHaveBeenCalledOnce();
+  await waitFor(() => expect(screen.getByText(/Hábitos ya está instalada/)).toBeTruthy());
 });

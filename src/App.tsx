@@ -462,12 +462,6 @@ export default function App() {
           <div className="mt-3 mb-6 flex items-center justify-between gap-4">
             <p className="text-sm text-neutral-400">
               {state ? formatWeekdayDay(i18n.language, state.today) : "…"}
-              {total > 0 && (
-                <>
-                  {" "}
-                  · <AnimatedNumber value={done} />/{total} {t("app.today")}
-                </>
-              )}
             </p>
             {state && total > 0 && <TodayRing done={done} total={total} />}
           </div>

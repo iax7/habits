@@ -1,88 +1,14 @@
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-
-interface BeforeInstallPromptEvent extends Event {
-  prompt(): Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
-}
-
-const standalone = () =>
-  window.matchMedia("(display-mode: standalone)").matches ||
-  (navigator as { standalone?: boolean }).standalone === true;
-
-// Chrome fires beforeinstallprompt once, right after load, before React mounts.
-// Capture it at module scope so a late-mounting banner still sees it.
-let pendingPrompt: BeforeInstallPromptEvent | null = null;
-const watchers = new Set<(prompt: BeforeInstallPromptEvent | null) => void>();
-
-const DISMISSED_KEY = "habits.installDismissedAt";
-
-// shortcut: a stored date disables the banner forever; add a cooldown when needed.
-const wasDismissed = () => localStorage.getItem(DISMISSED_KEY) !== null;
-
-function setPendingPrompt(prompt: BeforeInstallPromptEvent | null) {
-  pendingPrompt = prompt;
-  watchers.forEach((watch) => watch(prompt));
-}
-
-window.addEventListener("beforeinstallprompt", (event) => {
-  event.preventDefault();
-  setPendingPrompt(event as BeforeInstallPromptEvent);
-});
-
-window.addEventListener("appinstalled", () => setPendingPrompt(null));
-
-export function resetInstallPrompt() {
-  setPendingPrompt(null);
-}
+import { usePwaInstall } from "./usePwaInstall";
 
 export function InstallPrompt() {
   const { t } = useTranslation();
-  const [deferredPrompt, setDeferredPrompt] = useState(pendingPrompt);
-  const [isIOS, setIsIOS] = useState(false);
-  const [isInstalled, setIsInstalled] = useState(false);
-  const [dismissed, setDismissed] = useState(wasDismissed);
-
-  useEffect(() => {
-    const ua = navigator.userAgent;
-    setIsIOS(
-      (/iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1)) &&
-        !("MSStream" in window),
-    );
-
-    if (standalone()) {
-      setIsInstalled(true);
-      return;
-    }
-
-    watchers.add(setDeferredPrompt);
-    const onAppInstalled = () => setIsInstalled(true);
-    window.addEventListener("appinstalled", onAppInstalled);
-    return () => {
-      watchers.delete(setDeferredPrompt);
-      window.removeEventListener("appinstalled", onAppInstalled);
-    };
-  }, []);
-
-  async function install() {
-    if (!deferredPrompt) return;
-    await deferredPrompt.prompt();
-    const { outcome } = await deferredPrompt.userChoice;
-    if (outcome === "accepted") setIsInstalled(true);
-    setPendingPrompt(null);
-  }
-
-  function dismiss() {
-    localStorage.setItem(DISMISSED_KEY, new Date().toISOString());
-    setDismissed(true);
-  }
-
-  const visible = !isInstalled && !dismissed && (deferredPrompt !== null || isIOS);
+  const { isIOS, showBanner, install, dismiss } = usePwaInstall();
 
   return (
     <AnimatePresence>
-      {visible && (
+      {showBanner && (
         <motion.div
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
