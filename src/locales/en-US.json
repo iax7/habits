@@ -5,6 +5,8 @@
     "settings": "Settings",
     "today": "today",
     "empty": "No habits yet. Create your first one.",
+    "archived_one": "Archived ({{count}})",
+    "archived_other": "Archived ({{count}})",
     "unmarkTitle": "Uncheck \"{{name}}\" for today?"
   },
   "common": {
@@ -21,6 +23,18 @@
     "email": "Email",
     "color": "Color",
     "daysPerWeek": "Days per week",
+    "colors": {
+      "green": "Green",
+      "blue": "Blue",
+      "purple": "Purple",
+      "orange": "Orange",
+      "red": "Red",
+      "yellow": "Yellow",
+      "teal": "Teal",
+      "cyan": "Cyan",
+      "pink": "Pink",
+      "slate": "Slate"
+    },
     "loading": "Loading…",
     "loadFailed": "Couldn't load. Try again.",
     "confirmUnmark": "Yes, uncheck",
@@ -96,6 +110,8 @@
     "streak_other": "🔥 {{count}} wk",
     "mark": "Check",
     "unmark": "Uncheck",
+    "markName": "Check {{name}}",
+    "unmarkName": "Uncheck {{name}}",
     "discardTitle": "Discard the habit without saving?",
     "discard": "Discard",
     "keepEditing": "Keep editing"
@@ -138,10 +154,19 @@
     "record": "Record",
     "thisMonth": "This month",
     "lastSixMonths": "Last 6 months",
+    "heatmapSummary": "Last 6 months: {{checked}} of {{total}} days checked",
     "markDay": "Check a day",
     "weekdays": "Weekdays",
-    "weekdaysHelp": "For each weekday, the % of its dates you checked since your first check. If your quota is below 7, rest days also lower the number.",
-    "met": "met",
+    "weekdaysHelp": "For each weekday, the % of its dates in the selected range that you checked. If your quota is below 7, rest days also lower the number.",
+    "weekdayRange": {
+      "30d": "30 days",
+      "3m": "3 months",
+      "6m": "6 months",
+      "all": "All"
+    },
+    "met": "Checked",
+    "weekdaysTooltip_one": "{{done}} of {{total}} day",
+    "weekdaysTooltip_other": "{{done}} of {{total}} days",
     "hardestDay": "Hardest day",
     "bestDay": "Best day",
     "bestDayValue": "{{day}}s",

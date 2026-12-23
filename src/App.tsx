@@ -73,6 +73,7 @@ export default function App() {
   } | null>(null);
   const [failed, setFailed] = useState(false);
   const [pendingUnmark, setPendingUnmark] = useState<Habit | null>(null);
+  const [showArchived, setShowArchived] = useState(false);
   const [HabitDetailView, setHabitDetailView] = useState<HabitDetailView | null>(null);
   const [status, setStatus] = useState<Status>({
     offline: !navigator.onLine,
@@ -339,7 +340,7 @@ export default function App() {
           {status.offline ? (
             <OfflineEmpty label={t("load.offlineNoUsers")} onRetry={() => void loadUsers()} />
           ) : failed ? (
-            <LoadError />
+            <LoadError onRetry={() => void loadUsers()} />
           ) : (
             <Loading />
           )}
@@ -394,10 +395,15 @@ export default function App() {
   } else {
     screenKey = "list";
     const habits = state ? state.habits.filter((habit) => habit.archivedAt === null) : [];
+    const archivedHabits = state ? state.habits.filter((habit) => habit.archivedAt !== null) : [];
     const total = habits.length;
     const done = state
       ? habits.filter((habit) => habit.checkedDays.includes(state.today)).length
       : 0;
+    const dateLabel = state ? formatWeekdayDay(i18n.language, state.today) : "";
+    const comma = dateLabel.indexOf(",");
+    const weekday = comma > 0 ? dateLabel.slice(0, comma) : dateLabel;
+    const dateRest = comma > 0 ? dateLabel.slice(comma + 1).trim() : "";
 
     screen = (
       <main className="min-h-dvh bg-neutral-950 text-neutral-100">
@@ -415,7 +421,9 @@ export default function App() {
               className="flex min-w-0 items-center gap-3 rounded-full text-left transition hover:opacity-80"
             >
               <UserAvatar user={user} />
-              <h1 className="truncate text-2xl font-semibold tracking-tight">{user.name}</h1>
+              <h1 className="truncate text-2xl leading-none font-semibold tracking-tight">
+                {user.name}
+              </h1>
             </button>
             <div className="flex shrink-0 items-center gap-2">
               {status.offline && (
@@ -460,24 +468,28 @@ export default function App() {
           </header>
 
           <div className="mt-3 mb-6 flex items-center justify-between gap-4">
-            <p className="text-sm text-neutral-400">
-              {state ? formatWeekdayDay(i18n.language, state.today) : "…"}
+            <p className="min-w-0 truncate text-xs font-medium tracking-[0.14em] uppercase">
+              <span className="text-emerald-300">{state ? weekday : "…"}</span>
+              {state && dateRest && (
+                <>
+                  <span aria-hidden className="mx-2 text-neutral-600">
+                    ·
+                  </span>
+                  <span className="text-neutral-300">{dateRest}</span>
+                </>
+              )}
             </p>
             {state && total > 0 && <TodayRing done={done} total={total} />}
           </div>
 
           <AnimatePresence initial={false}>
-            {status.offline ? (
+            {status.offline && (
               <Notice key="offline" tone="amber">
                 {status.pending > 0
                   ? t("status.offlinePending", { count: status.pending })
                   : t("status.offline")}
               </Notice>
-            ) : status.pending > 0 ? (
-              <Notice key="pending" tone="emerald">
-                {t(status.syncing ? "status.syncing" : "status.queued", { count: status.pending })}
-              </Notice>
-            ) : null}
+            )}
             {status.error && (
               <Notice key="error" tone="amber">
                 {t(status.error)}
@@ -494,28 +506,59 @@ export default function App() {
             status.offline ? (
               <OfflineEmpty label={t("load.offlineNoData")} onRetry={() => void refresh()} />
             ) : failed ? (
-              <LoadError />
+              <LoadError onRetry={() => void refresh()} />
             ) : (
               <Loading />
             )
-          ) : habits.length === 0 ? (
+          ) : habits.length === 0 && archivedHabits.length === 0 ? (
             <EmptyState />
           ) : (
-            <motion.ul layout className="space-y-3">
-              <AnimatePresence initial={false}>
-                {habits.map((habit, index) => (
-                  <HabitCard
-                    key={habit.id}
-                    habit={habit}
-                    days={state.days}
-                    today={state.today}
-                    index={index}
-                    onToggle={toggle}
-                    onOpen={openHabit}
-                  />
-                ))}
-              </AnimatePresence>
-            </motion.ul>
+            <>
+              {habits.length > 0 && (
+                <motion.ul layout className="space-y-3">
+                  <AnimatePresence initial={false}>
+                    {habits.map((habit, index) => (
+                      <HabitCard
+                        key={habit.id}
+                        habit={habit}
+                        days={state.days}
+                        today={state.today}
+                        index={index}
+                        onToggle={toggle}
+                        onOpen={openHabit}
+                      />
+                    ))}
+                  </AnimatePresence>
+                </motion.ul>
+              )}
+              {archivedHabits.length > 0 && (
+                <div className="mt-4">
+                  <button
+                    type="button"
+                    onClick={() => setShowArchived((open) => !open)}
+                    aria-expanded={showArchived}
+                    className="w-full rounded-full border border-white/15 px-4 py-2.5 text-sm text-neutral-200 transition hover:bg-white/5 active:scale-[0.99]"
+                  >
+                    {t("app.archived", { count: archivedHabits.length })}
+                  </button>
+                  {showArchived && (
+                    <motion.ul layout className="mt-3 space-y-3">
+                      {archivedHabits.map((habit, index) => (
+                        <HabitCard
+                          key={habit.id}
+                          habit={habit}
+                          days={state.days}
+                          today={state.today}
+                          index={index}
+                          onToggle={toggle}
+                          onOpen={openHabit}
+                        />
+                      ))}
+                    </motion.ul>
+                  )}
+                </div>
+              )}
+            </>
           )}
         </div>
 
@@ -586,11 +629,11 @@ function TodayRing({ done, total }: { done: number; total: number }) {
 
   return (
     <div
-      className="relative grid size-12 shrink-0 place-items-center"
+      className="relative grid size-10 shrink-0 place-items-center"
       role="img"
       aria-label={`${done}/${total} ${t("app.today")}`}
     >
-      <svg viewBox="0 0 40 40" className="size-12 -rotate-90" aria-hidden>
+      <svg viewBox="0 0 40 40" className="size-10 -rotate-90" aria-hidden>
         <circle
           cx="20"
           cy="20"

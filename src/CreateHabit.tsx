@@ -16,6 +16,19 @@ export const COLORS = [
   "#64748b",
 ];
 
+export const COLOR_KEYS = [
+  "green",
+  "blue",
+  "purple",
+  "orange",
+  "red",
+  "yellow",
+  "teal",
+  "cyan",
+  "pink",
+  "slate",
+] as const;
+
 type NewHabit = { name: string; quota: number; color: string };
 
 export function CreateHabit({ onCreate }: { onCreate: (habit: NewHabit) => Promise<void> }) {
@@ -68,7 +81,7 @@ export function CreateHabit({ onCreate }: { onCreate: (habit: NewHabit) => Promi
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex items-center gap-1.5 rounded-full bg-emerald-400 px-4 py-2 text-sm font-medium text-neutral-950 shadow-[0_0_24px_-6px_rgba(52,211,153,0.65)] transition hover:bg-emerald-300 active:scale-95"
+        className="flex h-10 items-center gap-1.5 rounded-full bg-emerald-400 px-4 text-sm font-medium text-neutral-950 shadow-[0_0_24px_-6px_rgba(52,211,153,0.65)] transition hover:bg-emerald-300 active:scale-95"
       >
         <svg
           viewBox="0 0 24 24"
@@ -96,7 +109,11 @@ export function CreateHabit({ onCreate }: { onCreate: (habit: NewHabit) => Promi
         className="m-auto max-h-[calc(100dvh-1rem)] w-[min(22rem,90vw)] overflow-y-auto rounded-2xl border-0 bg-neutral-900 p-6 text-neutral-100 shadow-2xl ring-1 ring-white/10"
       >
         <form onSubmit={submit}>
+          <label className="sr-only" htmlFor="create-habit-name">
+            {t("common.name")}
+          </label>
           <input
+            id="create-habit-name"
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder={t("common.name")}
@@ -104,12 +121,15 @@ export function CreateHabit({ onCreate }: { onCreate: (habit: NewHabit) => Promi
             className="w-full rounded-lg bg-white/5 px-3 py-2 text-sm outline-none ring-1 ring-white/10 focus:ring-white/30"
           />
 
-          <p className="mt-5 mb-2 text-xs text-neutral-400">{t("common.daysPerWeek")}</p>
-          <div className="grid grid-cols-7 gap-1">
+          <p id="create-quota-label" className="mt-5 mb-2 text-xs text-neutral-400">
+            {t("common.daysPerWeek")}
+          </p>
+          <div role="group" aria-labelledby="create-quota-label" className="grid grid-cols-7 gap-1">
             {Array.from({ length: 7 }, (_, i) => i + 1).map((n) => (
               <button
                 type="button"
                 key={n}
+                aria-pressed={quota === n}
                 onClick={() => setQuota(n)}
                 className={`grid aspect-square place-items-center rounded-lg text-sm transition duration-150 active:scale-90 ${
                   quota === n ? "scale-105 font-semibold" : ""
@@ -125,14 +145,17 @@ export function CreateHabit({ onCreate }: { onCreate: (habit: NewHabit) => Promi
             ))}
           </div>
 
-          <p className="mt-5 mb-2 text-xs text-neutral-400">{t("common.color")}</p>
-          <div className="grid grid-cols-5 gap-2">
-            {COLORS.map((c) => (
+          <p id="create-color-label" className="mt-5 mb-2 text-xs text-neutral-400">
+            {t("common.color")}
+          </p>
+          <div role="group" aria-labelledby="create-color-label" className="grid grid-cols-5 gap-2">
+            {COLORS.map((c, index) => (
               <button
                 type="button"
                 key={c}
+                aria-pressed={color === c}
+                aria-label={t(`common.colors.${COLOR_KEYS[index]}`)}
                 onClick={() => setColor(c)}
-                aria-label={c}
                 className="aspect-square rounded-full transition duration-150 active:scale-90"
                 style={{
                   backgroundColor: c,

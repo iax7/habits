@@ -1,5 +1,15 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+} from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -42,6 +52,7 @@ type TooltipItem = {
   value?: number | string;
   color?: string;
   dataKey?: string | number;
+  payload?: { count?: number; total?: number };
 };
 
 type ChartTooltipContentProps = {
@@ -50,7 +61,7 @@ type ChartTooltipContentProps = {
   payload?: readonly TooltipItem[];
   fallbackColor: string;
   labelFormatter?: (label: string) => string;
-  formatValue?: (value: number | string) => string;
+  formatValue?: (value: number | string, item: TooltipItem) => string;
 };
 
 function ChartTooltipContent({
@@ -98,7 +109,7 @@ function ChartTooltipContent({
                 <span className="text-neutral-400">{item.name}</span>
                 <span className="ml-auto pl-2 font-medium tabular-nums text-neutral-100">
                   {formatValue && item.value !== undefined
-                    ? formatValue(item.value)
+                    ? formatValue(item.value, item)
                     : String(item.value ?? "")}
                 </span>
               </div>
@@ -129,6 +140,15 @@ const PERIOD_LABELS = {
 
 type Period = (typeof PERIODS)[number];
 
+const WEEKDAY_RANGES = ["30d", "3m", "6m", "all"] as const;
+type WeekdayRange = (typeof WEEKDAY_RANGES)[number];
+const WEEKDAY_RANGE_LABELS = {
+  "30d": "detail.weekdayRange.30d",
+  "3m": "detail.weekdayRange.3m",
+  "6m": "detail.weekdayRange.6m",
+  all: "detail.weekdayRange.all",
+} as const;
+
 type Props = {
   id: number;
   onBack: () => void;
@@ -144,10 +164,18 @@ export function HabitDetail({ id, onBack, onChanged }: Props) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [weekdayRange, setWeekdayRange] = useState<WeekdayRange>("all");
+  const [weekdayMenuOpen, setWeekdayMenuOpen] = useState(false);
   const { t, i18n } = useTranslation();
   const locale = i18n.language;
-  const dayLabels = weekdayLabels(locale);
-  const dayNames = weekdayNames(locale);
+  const dayLabels = useMemo(() => weekdayLabels(locale), [locale]);
+  const dayNames = useMemo(() => weekdayNames(locale), [locale]);
+  // Stable data reference so unrelated re-renders (e.g. opening the range menu) do not restart
+  // the chart animation, which hides the bar labels while it runs.
+  const weekdays = useMemo(
+    () => (detail ? weekdayPattern(detail, dayLabels, dayNames, weekdayRange) : []),
+    [detail, dayLabels, dayNames, weekdayRange],
+  );
 
   const load = useCallback(async () => {
     try {
@@ -226,7 +254,21 @@ export function HabitDetail({ id, onBack, onChanged }: Props) {
       <main className="min-h-dvh bg-neutral-950 text-neutral-100">
         <div className="mx-auto max-w-xl px-4 py-8">
           <ArrowButton onClick={onBack} label={t("common.back")} />
-          {error ? <LoadError notFound={error.notFound} /> : <Loading />}
+          {error ? (
+            <LoadError
+              notFound={error.notFound}
+              onRetry={
+                error.notFound
+                  ? undefined
+                  : () => {
+                      setError(null);
+                      void load();
+                    }
+              }
+            />
+          ) : (
+            <Loading />
+          )}
         </div>
       </main>
     );
@@ -234,10 +276,14 @@ export function HabitDetail({ id, onBack, onChanged }: Props) {
 
   const color = detail.color ?? "#22c55e";
   const monthPct = monthProgress(detail);
-  const weekdays = weekdayPattern(detail, dayLabels, dayNames);
-  const ranked = weekdays.filter((day) => day.count > 0);
-  const hardest = [...ranked].sort((a, b) => a.pct - b.pct || b.total - a.total)[0];
-  const best = [...ranked].sort((a, b) => b.pct - a.pct || b.count - a.count)[0];
+  const daysWithData = weekdays.filter((day) => day.total > 0);
+  const hasChecks = daysWithData.some((day) => day.count > 0);
+  const hardest = hasChecks
+    ? [...daysWithData].sort((a, b) => a.pct - b.pct || b.total - a.total)[0]
+    : undefined;
+  const best = hasChecks
+    ? [...daysWithData].sort((a, b) => b.pct - a.pct || b.count - a.count)[0]
+    : undefined;
   const thisWeek = detail.checkedDays.filter((day) => day >= mondayOf(detail.today)).length;
   const motivationText = motivation(detail, thisWeek, t);
   return (
@@ -316,40 +362,25 @@ export function HabitDetail({ id, onBack, onChanged }: Props) {
           />
         </Card>
 
-        <Card delay={0.14}>
-          <CardTitle help={t("detail.weekdaysHelp")}>{t("detail.weekdays")}</CardTitle>
-          <ResponsiveContainer width="100%" height={120}>
-            <BarChart data={weekdays} margin={{ top: 22, right: 4, left: -24, bottom: 0 }}>
-              <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
-              <XAxis dataKey="label" tick={AXIS_TICK} axisLine={false} tickLine={false} />
-              <YAxis
-                tick={AXIS_TICK}
-                axisLine={false}
-                tickLine={false}
-                domain={[0, 100]}
-                ticks={[0, 50, 100]}
-                tickFormatter={(value) => `${value}%`}
+        <Card delay={0.14} className={weekdayMenuOpen ? "z-20" : undefined}>
+          <CardTitle
+            help={t("detail.weekdaysHelp")}
+            action={
+              <PeriodSelect
+                value={weekdayRange}
+                options={WEEKDAY_RANGES.map((range) => ({
+                  value: range,
+                  label: t(WEEKDAY_RANGE_LABELS[range]),
+                }))}
+                onChange={setWeekdayRange}
+                onOpenChange={setWeekdayMenuOpen}
+                menuLabel={t("detail.weekdays")}
               />
-              <Tooltip
-                wrapperStyle={TOOLTIP_WRAPPER_STYLE}
-                cursor={{ fill: "rgba(255,255,255,0.04)" }}
-                content={
-                  <ChartTooltipContent fallbackColor={color} formatValue={(value) => `${value}%`} />
-                }
-              />
-              <Bar
-                dataKey="pct"
-                name={t("detail.met")}
-                fill={color}
-                radius={[4, 4, 0, 0]}
-                minPointSize={2}
-                animationDuration={600}
-                animationEasing="ease-out"
-              >
-                <LabelList dataKey="count" position="top" fill="#e5e5e5" fontSize={12} />
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
+            }
+          >
+            {t("detail.weekdays")}
+          </CardTitle>
+          <WeekdayChart data={weekdays} color={color} />
 
           {hardest && best && (
             <div className="mt-3 grid grid-cols-2 gap-2 border-t border-white/5 pt-3">
@@ -430,7 +461,76 @@ export function HabitDetail({ id, onBack, onChanged }: Props) {
   );
 }
 
-function LoadError({ notFound }: { notFound: boolean }) {
+const WeekdayChart = memo(function WeekdayChart({
+  data,
+  color,
+}: {
+  data: ReturnType<typeof weekdayPattern>;
+  color: string;
+}) {
+  const { t } = useTranslation();
+  const reduce = useReducedMotion();
+  return (
+    <ResponsiveContainer width="100%" height={224}>
+      <BarChart data={data} layout="vertical" margin={{ top: 4, right: 36, left: 0, bottom: 0 }}>
+        <CartesianGrid stroke="rgba(255,255,255,0.06)" horizontal={false} />
+        <XAxis
+          type="number"
+          domain={[0, 100]}
+          ticks={[0, 50, 100]}
+          tickFormatter={(value) => `${value}%`}
+          tick={AXIS_TICK}
+          axisLine={false}
+          tickLine={false}
+        />
+        <YAxis
+          type="category"
+          dataKey="label"
+          width={32}
+          tick={AXIS_TICK}
+          axisLine={false}
+          tickLine={false}
+        />
+        <Tooltip
+          wrapperStyle={TOOLTIP_WRAPPER_STYLE}
+          cursor={{ fill: "rgba(255,255,255,0.04)" }}
+          content={
+            <ChartTooltipContent
+              fallbackColor={color}
+              formatValue={(_, item) =>
+                t("detail.weekdaysTooltip", {
+                  count: item.payload?.total ?? 0,
+                  done: item.payload?.count ?? 0,
+                  total: item.payload?.total ?? 0,
+                })
+              }
+            />
+          }
+        />
+        <Bar
+          dataKey="pct"
+          name={t("detail.met")}
+          fill={color}
+          radius={[0, 4, 4, 0]}
+          minPointSize={2}
+          animationDuration={600}
+          animationEasing="ease-out"
+          isAnimationActive={!reduce}
+        >
+          <LabelList
+            dataKey="pct"
+            position="right"
+            formatter={(value) => `${value}%`}
+            fill="#e5e5e5"
+            fontSize={12}
+          />
+        </Bar>
+      </BarChart>
+    </ResponsiveContainer>
+  );
+});
+
+function LoadError({ notFound, onRetry }: { notFound: boolean; onRetry?: () => void }) {
   const { t } = useTranslation();
   return (
     <div
@@ -446,6 +546,15 @@ function LoadError({ notFound }: { notFound: boolean }) {
       <p className="mt-1 text-sm leading-relaxed text-red-200/80">
         {t(notFound ? "detail.notFoundBody" : "detail.loadFailedBody")}
       </p>
+      {onRetry && (
+        <button
+          type="button"
+          onClick={onRetry}
+          className="mt-4 rounded-full border border-white/15 px-4 py-2 text-sm text-neutral-200 transition hover:bg-white/5"
+        >
+          {t("common.retry")}
+        </button>
+      )}
     </div>
   );
 }
@@ -470,7 +579,7 @@ function Card({
         ease: [0.22, 1, 0.36, 1],
         layout: { duration: 0.28, ease: [0.22, 1, 0.36, 1] },
       }}
-      className={`rounded-2xl bg-neutral-900/60 p-4 ring-1 ring-white/10 backdrop-blur ${className}`}
+      className={`relative rounded-2xl bg-neutral-900/60 p-4 ring-1 ring-white/10 backdrop-blur ${className}`}
     >
       {children}
     </motion.section>
@@ -571,6 +680,8 @@ function Heatmap({ detail, color }: { detail: HabitDetailData; color: string }) 
       Array.from({ length: 7 }, (_, day) => addDays(start, week * 7 + day)),
     );
   }, [detail.today]);
+  const pastDays = weeks.flat().filter((day) => day <= detail.today);
+  const checkedCount = pastDays.filter((day) => checked.has(day)).length;
 
   // Labels the month on the week that crosses it, like GitHub.
   const months = useMemo(() => {
@@ -596,7 +707,14 @@ function Heatmap({ detail, color }: { detail: HabitDetailData; color: string }) 
 
   return (
     <>
-      <div className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1">
+      <div
+        role="img"
+        aria-label={t("detail.heatmapSummary", {
+          checked: checkedCount,
+          total: pastDays.length,
+        })}
+        className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1"
+      >
         <span aria-hidden />
         <div className="grid auto-cols-fr grid-flow-col gap-[3px]">
           {months.map((month, i) => (
@@ -835,15 +953,37 @@ function HistoryCard({
   delay?: number;
 }) {
   const { t, i18n } = useTranslation();
+  const reduce = useReducedMotion();
   const [period, setPeriod] = useState<Period>("month");
+  const [periodMenuOpen, setPeriodMenuOpen] = useState(false);
+  const [narrowChart, setNarrowChart] = useState(() => window.innerWidth < 360);
   const data = useMemo(
     () => historyPoints(detail, period, i18n.language, t),
     [detail, period, i18n.language, t],
   );
 
+  useEffect(() => {
+    const update = () => setNarrowChart(window.innerWidth < 360);
+    addEventListener("resize", update);
+    return () => removeEventListener("resize", update);
+  }, []);
+
   return (
-    <Card delay={delay}>
-      <CardTitle action={<PeriodSelect period={period} onChange={setPeriod} />}>
+    <Card delay={delay} className={periodMenuOpen ? "z-20" : undefined}>
+      <CardTitle
+        action={
+          <PeriodSelect
+            value={period}
+            options={PERIODS.map((option) => ({
+              value: option,
+              label: t(PERIOD_LABELS[option]),
+            }))}
+            onChange={setPeriod}
+            onOpenChange={setPeriodMenuOpen}
+            menuLabel={t("detail.history")}
+          />
+        }
+      >
         {t("detail.history")}
       </CardTitle>
       <ResponsiveContainer width="100%" height={180}>
@@ -857,7 +997,7 @@ function HistoryCard({
           <XAxis
             dataKey="label"
             tick={HistoryTick}
-            interval={0}
+            interval={narrowChart ? "preserveStartEnd" : 0}
             axisLine={false}
             tickLine={false}
             height={38}
@@ -881,6 +1021,7 @@ function HistoryCard({
             maxBarSize={56}
             animationDuration={500}
             animationEasing="ease-out"
+            isAnimationActive={!reduce}
           >
             <LabelList dataKey="count" position="top" fill="#e5e5e5" fontSize={12} />
           </Bar>
@@ -896,6 +1037,7 @@ function HistoryCard({
             activeDot={false}
             animationDuration={700}
             animationEasing="ease-out"
+            isAnimationActive={!reduce}
           />
         </ComposedChart>
       </ResponsiveContainer>
@@ -903,37 +1045,82 @@ function HistoryCard({
   );
 }
 
-function PeriodSelect({
-  period,
+function PeriodSelect<T extends string>({
+  value,
+  options,
   onChange,
+  onOpenChange,
+  menuLabel,
 }: {
-  period: Period;
-  onChange: (period: Period) => void;
+  value: T;
+  options: readonly { value: T; label: string }[];
+  onChange: (value: T) => void;
+  onOpenChange?: (open: boolean) => void;
+  menuLabel: string;
 }) {
-  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  const current = t(PERIOD_LABELS[period]);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const menuId = useId();
+  const current = options.find((option) => option.value === value)?.label ?? "";
+
+  useEffect(() => {
+    onOpenChange?.(open);
+  }, [open, onOpenChange]);
 
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    addEventListener("keydown", onKey);
-    return () => removeEventListener("keydown", onKey);
-  }, [open]);
+    itemRefs.current[options.findIndex((option) => option.value === value)]?.focus();
+  }, [open, value, options]);
+
+  function close(refocus = true) {
+    setOpen(false);
+    if (refocus) triggerRef.current?.focus();
+  }
+
+  function onKeyDown(e: ReactKeyboardEvent<HTMLDivElement>) {
+    if (!open) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      close();
+      return;
+    }
+    const currentIndex = itemRefs.current.findIndex((item) => item === document.activeElement);
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const delta = e.key === "ArrowDown" ? 1 : -1;
+      const base = currentIndex < 0 ? (delta > 0 ? -1 : 0) : currentIndex;
+      itemRefs.current[(base + delta + options.length) % options.length]?.focus();
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      itemRefs.current[0]?.focus();
+    } else if (e.key === "End") {
+      e.preventDefault();
+      itemRefs.current[options.length - 1]?.focus();
+    }
+  }
 
   return (
-    <div className="relative">
+    <div
+      className="relative"
+      onKeyDown={onKeyDown}
+      onBlur={(e) => {
+        if (open && !e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false);
+      }}
+    >
       <button
+        ref={triggerRef}
         type="button"
-        onClick={() => setOpen(!open)}
-        className="flex items-center gap-1.5 rounded-lg border border-white/10 px-2 py-1 text-xs text-neutral-300 transition hover:bg-white/5"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
+        onClick={() => setOpen((value) => !value)}
+        className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg border border-white/10 px-3 text-sm text-neutral-300 transition hover:bg-white/5 active:scale-[0.98]"
       >
         {current}
         <motion.svg
           viewBox="0 0 24 24"
-          className="size-3"
+          className="size-4"
           animate={{ rotate: open ? 180 : 0 }}
           transition={{ duration: 0.16, ease: "easeOut" }}
           fill="none"
@@ -947,10 +1134,9 @@ function PeriodSelect({
       <AnimatePresence>
         {open && (
           <>
-            <motion.button
+            <motion.div
               key="backdrop"
-              type="button"
-              aria-label={t("common.closeMenu")}
+              aria-hidden="true"
               onClick={() => setOpen(false)}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -960,30 +1146,38 @@ function PeriodSelect({
             />
             <motion.div
               key="menu"
+              id={menuId}
+              role="menu"
+              aria-label={menuLabel}
               initial={{ opacity: 0, y: -6, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -6, scale: 0.96 }}
               transition={{ duration: 0.14, ease: "easeOut" }}
-              className="absolute right-0 z-20 mt-1 w-32 origin-top-right rounded-xl bg-neutral-800 p-1 shadow-xl ring-1 ring-white/10"
+              className="absolute right-0 z-20 mt-1 w-36 origin-top-right rounded-xl bg-neutral-800 p-1 shadow-xl ring-1 ring-white/10"
             >
-              {PERIODS.map((option, index) => (
+              {options.map((option, index) => (
                 <motion.button
-                  key={option}
+                  key={option.value}
+                  ref={(element) => {
+                    itemRefs.current[index] = element;
+                  }}
                   type="button"
+                  role="menuitemradio"
+                  aria-checked={option.value === value}
                   initial={{ opacity: 0, x: -4 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: index * 0.02, duration: 0.14 }}
                   onClick={() => {
-                    onChange(option);
-                    setOpen(false);
+                    onChange(option.value);
+                    close();
                   }}
-                  className={`block w-full rounded-md px-2 py-1.5 text-left text-xs transition ${
-                    option === period
+                  className={`flex min-h-11 w-full items-center rounded-md px-3 text-left text-sm transition ${
+                    option.value === value
                       ? "bg-white/10 text-neutral-100"
                       : "text-neutral-400 hover:bg-white/5"
                   }`}
                 >
-                  {t(PERIOD_LABELS[option])}
+                  {option.label}
                 </motion.button>
               ))}
             </motion.div>
@@ -1138,14 +1332,21 @@ function withYears(
   });
 }
 
-function weekdayPattern(detail: HabitDetailData, labels: string[], names: string[]) {
+function weekdayPattern(
+  detail: HabitDetailData,
+  labels: string[],
+  names: string[],
+  range: WeekdayRange,
+) {
   const checked = new Set(detail.checkedDays);
   const totals = [0, 0, 0, 0, 0, 0, 0];
   const done = [0, 0, 0, 0, 0, 0, 0];
   // The period starts at the first check; if there is none, at creation.
-  const start = detail.checkedDays.length
+  let start = detail.checkedDays.length
     ? detail.checkedDays.reduce((earliest, day) => (day < earliest ? day : earliest))
     : detail.createdDay;
+  const cutoff = weekdayCutoff(detail.today, range);
+  if (cutoff && cutoff > start) start = cutoff;
 
   for (let day = start; day <= detail.today; day = addDays(day, 1)) {
     const index = (new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7;
@@ -1160,6 +1361,19 @@ function weekdayPattern(detail: HabitDetailData, labels: string[], names: string
     total: totals[i],
     pct: totals[i] ? Math.round((done[i] / totals[i]) * 100) : 0,
   }));
+}
+
+function weekdayCutoff(today: string, range: WeekdayRange) {
+  if (range === "all") return undefined;
+  if (range === "30d") return addDays(today, -29);
+  const date = new Date(`${today}T12:00:00Z`);
+  const months = range === "3m" ? 3 : 6;
+  const lastDay = new Date(
+    Date.UTC(date.getUTCFullYear(), date.getUTCMonth() - months + 1, 0),
+  ).getUTCDate();
+  date.setUTCDate(Math.min(date.getUTCDate(), lastDay));
+  date.setUTCMonth(date.getUTCMonth() - months);
+  return date.toISOString().slice(0, 10);
 }
 
 function monthProgress(detail: HabitDetailData) {

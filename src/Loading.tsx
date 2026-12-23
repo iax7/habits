@@ -30,7 +30,7 @@ export function Loading({ label }: { label?: string }) {
   );
 }
 
-export function LoadError({ label }: { label?: string }) {
+export function LoadError({ label, onRetry }: { label?: string; onRetry?: () => void }) {
   const { t } = useTranslation();
   return (
     <div role="alert" className="flex flex-col items-center justify-center gap-4 py-24 text-center">
@@ -53,6 +53,15 @@ export function LoadError({ label }: { label?: string }) {
         <path d="m2 2 20 20" />
       </svg>
       <p className="text-lg font-medium text-neutral-200">{label ?? t("common.loadFailed")}</p>
+      {onRetry && (
+        <button
+          type="button"
+          onClick={onRetry}
+          className="rounded-full border border-white/15 px-4 py-2 text-sm text-neutral-200 transition hover:bg-white/5"
+        >
+          {t("common.retry")}
+        </button>
+      )}
     </div>
   );
 }

@@ -5,6 +5,8 @@
     "settings": "Ajustes",
     "today": "hoy",
     "empty": "Todavía no hay hábitos. Crea el primero.",
+    "archived_one": "Archivado ({{count}})",
+    "archived_other": "Archivados ({{count}})",
     "unmarkTitle": "¿Desmarcar \"{{name}}\" de hoy?"
   },
   "common": {
@@ -21,6 +23,18 @@
     "email": "Correo",
     "color": "Color",
     "daysPerWeek": "Días por semana",
+    "colors": {
+      "green": "Verde",
+      "blue": "Azul",
+      "purple": "Morado",
+      "orange": "Naranja",
+      "red": "Rojo",
+      "yellow": "Amarillo",
+      "teal": "Verde azulado",
+      "cyan": "Cian",
+      "pink": "Rosa",
+      "slate": "Gris pizarra"
+    },
     "loading": "Cargando…",
     "loadFailed": "No se pudo cargar. Reintenta.",
     "confirmUnmark": "Sí, desmarcar",
@@ -96,6 +110,8 @@
     "streak_other": "🔥 {{count}} sem",
     "mark": "Marcar",
     "unmark": "Desmarcar",
+    "markName": "Marcar {{name}}",
+    "unmarkName": "Desmarcar {{name}}",
     "discardTitle": "¿Descartar el hábito sin guardar?",
     "discard": "Descartar",
     "keepEditing": "Seguir editando"
@@ -138,10 +154,19 @@
     "record": "Récord",
     "thisMonth": "Este mes",
     "lastSixMonths": "Últimos 6 meses",
+    "heatmapSummary": "Últimos 6 meses: {{checked}} de {{total}} días marcados",
     "markDay": "Marcar un día",
     "weekdays": "Días de la semana",
-    "weekdaysHelp": "Para cada día de la semana, el % de sus fechas que marcaste desde tu primer registro. Si tu cuota es menor a 7, los días de descanso también bajan el número.",
-    "met": "cumplido",
+    "weekdaysHelp": "Para cada día de la semana, el % de sus fechas en el rango elegido que marcaste. Si tu cuota es menor a 7, los días de descanso también bajan el número.",
+    "weekdayRange": {
+      "30d": "30 días",
+      "3m": "3 meses",
+      "6m": "6 meses",
+      "all": "Todo"
+    },
+    "met": "Marcaste",
+    "weekdaysTooltip_one": "{{done}} de {{total}} día",
+    "weekdaysTooltip_other": "{{done}} de {{total}} días",
     "hardestDay": "Día que te cuesta más",
     "bestDay": "El mejor día",
     "bestDayValue": "los {{day}}",

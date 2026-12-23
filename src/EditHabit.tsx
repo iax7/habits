@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { COLORS } from "./CreateHabit";
+import { COLORS, COLOR_KEYS } from "./CreateHabit";
 import type { HabitDetail } from "./types";
 import { useDialogViewport } from "./useDialogViewport";
 
@@ -84,7 +84,11 @@ export function EditHabit({ habit, onSave }: Props) {
         <form onSubmit={submit}>
           <p className="mb-3 text-sm font-medium">{t("habit.edit")}</p>
 
+          <label className="sr-only" htmlFor="edit-habit-name">
+            {t("common.name")}
+          </label>
           <input
+            id="edit-habit-name"
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder={t("common.name")}
@@ -92,12 +96,15 @@ export function EditHabit({ habit, onSave }: Props) {
             className="w-full rounded-lg bg-white/5 px-3 py-2 text-sm outline-none ring-1 ring-white/10 focus:ring-white/30"
           />
 
-          <p className="mt-5 mb-2 text-xs text-neutral-400">{t("common.daysPerWeek")}</p>
-          <div className="grid grid-cols-7 gap-1">
+          <p id="edit-quota-label" className="mt-5 mb-2 text-xs text-neutral-400">
+            {t("common.daysPerWeek")}
+          </p>
+          <div role="group" aria-labelledby="edit-quota-label" className="grid grid-cols-7 gap-1">
             {Array.from({ length: 7 }, (_, i) => i + 1).map((n) => (
               <button
                 type="button"
                 key={n}
+                aria-pressed={quota === n}
                 onClick={() => setQuota(n)}
                 className={`grid aspect-square place-items-center rounded-lg text-sm transition duration-150 active:scale-90 ${
                   quota === n ? "scale-105 font-semibold" : ""
@@ -113,14 +120,17 @@ export function EditHabit({ habit, onSave }: Props) {
             ))}
           </div>
 
-          <p className="mt-5 mb-2 text-xs text-neutral-400">{t("common.color")}</p>
-          <div className="grid grid-cols-5 gap-2">
-            {COLORS.map((c) => (
+          <p id="edit-color-label" className="mt-5 mb-2 text-xs text-neutral-400">
+            {t("common.color")}
+          </p>
+          <div role="group" aria-labelledby="edit-color-label" className="grid grid-cols-5 gap-2">
+            {COLORS.map((c, index) => (
               <button
                 type="button"
                 key={c}
+                aria-pressed={color === c}
+                aria-label={t(`common.colors.${COLOR_KEYS[index]}`)}
                 onClick={() => setColor(c)}
-                aria-label={c}
                 className="aspect-square rounded-full transition duration-150 active:scale-90"
                 style={{
                   backgroundColor: c,

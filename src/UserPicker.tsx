@@ -203,7 +203,11 @@ function UserForm({
           {t(editing ? "users.editTitle" : "users.newTitle")}
         </p>
 
+        <label className="sr-only" htmlFor="user-name">
+          {t("common.name")}
+        </label>
         <input
+          id="user-name"
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder={t("common.name")}

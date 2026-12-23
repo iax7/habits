@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useTranslation } from "react-i18next";
 import { burst } from "./celebrate";
@@ -27,7 +28,6 @@ export function HabitCard({ habit, days, today, index = 0, onToggle, onOpen }: P
       initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.96 }}
-      whileHover={{ y: -2 }}
       whileTap={{ scale: 0.99 }}
       transition={{
         type: "spring",
@@ -35,17 +35,8 @@ export function HabitCard({ habit, days, today, index = 0, onToggle, onOpen }: P
         damping: 30,
         delay: Math.min(index * 0.035, 0.2),
       }}
-      role="link"
-      tabIndex={0}
-      onClick={() => onOpen(habit)}
-      onKeyDown={(e) => {
-        if (e.target !== e.currentTarget) return;
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onOpen(habit);
-        }
-      }}
-      className="relative cursor-pointer overflow-hidden rounded-2xl bg-neutral-900/80 p-4 ring-1 ring-white/10 backdrop-blur focus-visible:outline-2 focus-visible:outline-white/40"
+      tabIndex={-1}
+      className="relative overflow-hidden rounded-2xl bg-neutral-900/80 p-4 ring-1 ring-white/10 backdrop-blur"
       style={{ boxShadow: `0 0 0 1px ${color}22, 0 8px 30px -14px ${color}66` }}
     >
       <div
@@ -56,9 +47,24 @@ export function HabitCard({ habit, days, today, index = 0, onToggle, onOpen }: P
           opacity: checkedToday ? 1 : 0.45,
         }}
       />
+      <a
+        href={`/habit/${habit.id}`}
+        onClick={(e) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+          e.preventDefault();
+          onOpen(habit);
+        }}
+        aria-label={habit.name}
+        className="absolute inset-0 z-10 rounded-2xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white/40"
+      />
 
       <div className="relative flex items-center gap-4">
-        <CheckButton checked={checkedToday} color={color} onToggle={() => onToggle(habit)} />
+        <CheckButton
+          checked={checkedToday}
+          color={color}
+          habitName={habit.name}
+          onToggle={() => onToggle(habit)}
+        />
 
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline justify-between gap-2">
@@ -97,6 +103,8 @@ export function HabitCard({ habit, days, today, index = 0, onToggle, onOpen }: P
               const linkedLeft = checked && i > 0 && habit.checkedDays.includes(days[i - 1]);
               const linkedRight =
                 checked && i < days.length - 1 && habit.checkedDays.includes(days[i + 1]);
+              const dayLabel = formatDayMonth(i18n.language, day);
+              const stateLabel = t(checked ? "detail.dayDone" : "detail.dayNotChecked");
 
               return (
                 <div key={day} className="relative flex flex-col items-center gap-1">
@@ -130,43 +138,74 @@ export function HabitCard({ habit, days, today, index = 0, onToggle, onOpen }: P
                     {dayLabels[i]}
                   </span>
 
-                  {checked ? (
-                    <div
-                      title={formatDayMonth(i18n.language, day)}
-                      className="relative flex size-6 items-center justify-center"
-                    >
-                      <motion.svg
-                        initial={{ scale: 0.4, opacity: 0 }}
-                        animate={{ scale: 1, opacity: 1 }}
-                        transition={{
-                          type: "spring",
-                          stiffness: 500,
-                          damping: 28,
-                          delay: Math.min(i * 0.02, 0.16),
-                        }}
-                        viewBox="0 0 24 24"
-                        className="size-3.5"
-                        fill="none"
-                        stroke={color}
-                        strokeWidth={3}
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <path d="M20 6 9 17l-5-5" />
-                      </motion.svg>
-                    </div>
-                  ) : (
-                    <div
-                      title={formatDayMonth(i18n.language, day)}
-                      className={`grid size-6 place-items-center rounded-full border text-[10px] tabular-nums ${
-                        day === today
-                          ? "border-neutral-300/50 font-semibold text-neutral-200"
-                          : "border-white/10 text-neutral-400"
-                      }`}
-                    >
-                      {Number(day.slice(8, 10))}
-                    </div>
-                  )}
+                  <div
+                    role="img"
+                    aria-label={`${dayLabel} · ${stateLabel}`}
+                    title={dayLabel}
+                    className={`relative flex size-6 items-center justify-center rounded-full border text-[10px] tabular-nums ${
+                      checked
+                        ? "border-transparent"
+                        : day === today
+                          ? "border-neutral-300/50"
+                          : "border-white/10"
+                    }`}
+                  >
+                    <AnimatePresence mode="wait" initial={false}>
+                      {checked ? (
+                        <Fragment key="checked">
+                          <motion.span
+                            key="day-fill"
+                            aria-hidden
+                            initial={{ clipPath: "inset(100% 0% 0% 0% round 9999px)" }}
+                            animate={{ clipPath: "inset(0% 0% 0% 0% round 9999px)" }}
+                            exit={{ clipPath: "inset(100% 0% 0% 0% round 9999px)" }}
+                            transition={{
+                              duration: 0.6,
+                              ease: [0.22, 1, 0.36, 1],
+                              delay: Math.min(i * 0.02, 0.16),
+                            }}
+                            className="absolute inset-0 rounded-full"
+                            style={{ backgroundColor: color }}
+                          />
+                          <motion.svg
+                            key="day-check"
+                            aria-hidden
+                            initial={{ scale: 0.4, opacity: 0 }}
+                            animate={{ scale: 1, opacity: 1 }}
+                            exit={{ scale: 0.4, opacity: 0 }}
+                            transition={{
+                              type: "spring",
+                              stiffness: 500,
+                              damping: 28,
+                              delay: Math.min(i * 0.02, 0.16),
+                            }}
+                            viewBox="0 0 24 24"
+                            className="relative z-10 size-3.5"
+                            fill="none"
+                            stroke="#0a0a0a"
+                            strokeWidth={3}
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          >
+                            <path d="M20 6 9 17l-5-5" />
+                          </motion.svg>
+                        </Fragment>
+                      ) : (
+                        <motion.span
+                          key="number"
+                          initial={{ opacity: 0, scale: 0.8 }}
+                          animate={{ opacity: 1, scale: 1 }}
+                          exit={{ opacity: 0, scale: 0.8 }}
+                          transition={{ duration: 0.15 }}
+                          className={
+                            day === today ? "font-semibold text-neutral-200" : "text-neutral-400"
+                          }
+                        >
+                          {Number(day.slice(8, 10))}
+                        </motion.span>
+                      )}
+                    </AnimatePresence>
+                  </div>
                 </div>
               );
             })}
@@ -180,10 +219,12 @@ export function HabitCard({ habit, days, today, index = 0, onToggle, onOpen }: P
 function CheckButton({
   checked,
   color,
+  habitName,
   onToggle,
 }: {
   checked: boolean;
   color: string;
+  habitName: string;
   onToggle: () => void;
 }) {
   const { t } = useTranslation();
@@ -196,18 +237,32 @@ function CheckButton({
         onToggle();
       }}
       aria-pressed={checked}
-      aria-label={t(checked ? "habit.unmark" : "habit.mark")}
+      aria-label={t(checked ? "habit.unmarkName" : "habit.markName", { name: habitName })}
       whileHover={{ scale: 1.06 }}
       whileTap={{ scale: 0.85 }}
-      animate={checked ? { scale: [1, 1.18, 1] } : { scale: 1 }}
+      animate={
+        checked
+          ? { scale: [1, 1.18, 1], boxShadow: `0 0 20px ${color}55` }
+          : { scale: 1, boxShadow: `0 0 0px ${color}00` }
+      }
       transition={{ duration: 0.35, ease: "easeOut" }}
-      className="relative grid size-12 shrink-0 place-items-center rounded-full border-2"
-      style={{
-        borderColor: color,
-        backgroundColor: checked ? color : "transparent",
-        boxShadow: checked ? `0 0 20px ${color}55` : undefined,
-      }}
+      className="relative z-20 grid size-12 shrink-0 place-items-center rounded-full border-2"
+      style={{ borderColor: color }}
     >
+      <AnimatePresence>
+        {checked && (
+          <motion.span
+            key="fill"
+            aria-hidden
+            initial={{ clipPath: "inset(100% 0% 0% 0% round 9999px)" }}
+            animate={{ clipPath: "inset(0% 0% 0% 0% round 9999px)" }}
+            exit={{ clipPath: "inset(100% 0% 0% 0% round 9999px)" }}
+            transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+            className="absolute inset-0 rounded-full"
+            style={{ backgroundColor: color }}
+          />
+        )}
+      </AnimatePresence>
       <AnimatePresence>
         {checked && (
           <motion.svg
@@ -216,7 +271,7 @@ function CheckButton({
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0, opacity: 0 }}
             viewBox="0 0 24 24"
-            className="size-6"
+            className="relative z-10 size-6"
             fill="none"
             stroke="#0a0a0a"
             strokeWidth={3}

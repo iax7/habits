@@ -1,9 +1,14 @@
 const noon = (day: string) => new Date(`${day}T12:00:00Z`);
 
-/** Monday-first narrow labels, e.g. L M X J V S D. */
+/** Monday-first short labels, e.g. Lun Mar Mié Jue Vie Sáb Dom / Mon Tue Wed. */
 export function weekdayLabels(locale: string): string[] {
-  const format = new Intl.DateTimeFormat(locale, { weekday: "narrow", timeZone: "UTC" });
-  return Array.from({ length: 7 }, (_, i) => format.format(new Date(Date.UTC(2024, 0, 1 + i))));
+  const format = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
+  return Array.from({ length: 7 }, (_, i) =>
+    format
+      .format(new Date(Date.UTC(2024, 0, 1 + i)))
+      .replace(/\.$/, "")
+      .replace(/^./, (letter) => letter.toUpperCase()),
+  );
 }
 
 /** Monday-first full names, e.g. lunes, martes. */

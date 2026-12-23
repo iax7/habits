@@ -46,7 +46,25 @@ export function ConfirmDialog({
       }}
       className="m-auto w-[min(22rem,90vw)] rounded-2xl border-0 bg-neutral-900 p-5 text-neutral-100 shadow-2xl ring-1 ring-white/10"
     >
-      <p className="text-sm leading-relaxed text-neutral-200">{title}</p>
+      <div className="flex items-start gap-3">
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white/5 text-neutral-300 ring-1 ring-white/10">
+          <svg
+            viewBox="0 0 24 24"
+            className="size-4"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
+          >
+            <circle cx="12" cy="12" r="10" />
+            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+            <path d="M12 17h.01" />
+          </svg>
+        </span>
+        <p className="pt-1 text-sm leading-relaxed text-neutral-200">{title}</p>
+      </div>
       {children}
       <div className="mt-5 flex justify-end gap-2">
         <button
