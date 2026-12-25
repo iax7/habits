@@ -62,6 +62,7 @@ type ChartTooltipContentProps = {
   fallbackColor: string;
   labelFormatter?: (label: string) => string;
   formatValue?: (value: number | string, item: TooltipItem) => string;
+  filterItem?: (item: TooltipItem) => boolean;
 };
 
 function ChartTooltipContent({
@@ -71,16 +72,20 @@ function ChartTooltipContent({
   fallbackColor,
   labelFormatter,
   formatValue,
+  filterItem,
 }: ChartTooltipContentProps) {
   const reduce = useReducedMotion();
   const last = useRef<{ label?: string | number; payload: readonly TooltipItem[] }>({
     payload: [],
   });
-  const visible = Boolean(active && payload && payload.length > 0);
+  const visible = Boolean(
+    active && payload?.some((item) => !filterItem || filterItem(item)),
+  );
   if (visible && payload) last.current = { label, payload };
   const shown = visible ? { label, payload: payload ?? [] } : last.current;
   const rawLabel = shown.label === undefined ? "" : String(shown.label);
   const labelText = labelFormatter ? labelFormatter(rawLabel) : rawLabel;
+  const items = filterItem ? shown.payload.filter(filterItem) : shown.payload;
 
   return (
     <motion.div
@@ -96,11 +101,11 @@ function ChartTooltipContent({
         minWidth: 84,
       }}
     >
-      {shown.payload.length > 0 && (
+      {items.length > 0 && (
         <>
           {labelText && <p className="mb-1 text-neutral-100">{labelText}</p>}
           <div className="space-y-0.5">
-            {shown.payload.map((item, index) => (
+            {items.map((item, index) => (
               <div key={`${String(item.dataKey ?? index)}`} className="flex items-center gap-1.5">
                 <span
                   className="size-2 shrink-0 rounded-full"
@@ -1010,6 +1015,7 @@ function HistoryCard({
               <ChartTooltipContent
                 fallbackColor={color}
                 labelFormatter={(label) => label.replace("\n", " ")}
+                filterItem={(item) => (item.payload?.count ?? 0) > 0}
               />
             }
           />
@@ -1025,20 +1031,22 @@ function HistoryCard({
           >
             <LabelList dataKey="count" position="top" fill="#e5e5e5" fontSize={12} />
           </Bar>
-          <Line
-            type="monotone"
-            dataKey="expected"
-            name={t("detail.seriesMinimum")}
-            stroke={color}
-            strokeDasharray="4 4"
-            strokeOpacity={0.6}
-            strokeWidth={1.5}
-            dot={false}
-            activeDot={false}
-            animationDuration={700}
-            animationEasing="ease-out"
-            isAnimationActive={!reduce}
-          />
+          {data.some((point) => point.count > 0) && (
+            <Line
+              type="monotone"
+              dataKey="expected"
+              name={t("detail.seriesMinimum")}
+              stroke={color}
+              strokeDasharray="4 4"
+              strokeOpacity={0.6}
+              strokeWidth={1.5}
+              dot={false}
+              activeDot={false}
+              animationDuration={700}
+              animationEasing="ease-out"
+              isAnimationActive={!reduce}
+            />
+          )}
         </ComposedChart>
       </ResponsiveContainer>
     </Card>
