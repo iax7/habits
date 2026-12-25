@@ -77,9 +77,8 @@
   },
   "install": {
     "title": "Install app",
-    "iosShare": "Share →",
-    "iosAdd": "Add to Home Screen",
-    "subtitle": "Use it like an app, without the browser",
+    "iosHint": "In Safari, tap Share (or ☰ → Share) → View More → Add to Home Screen.",
+    "subtitle": "Use it offline, no browser needed.",
     "description": "Install Habits on this device for quick access and offline use.",
     "installed": "Habits is already installed on this device.",
     "unavailable": "Installation is not available in this browser.",

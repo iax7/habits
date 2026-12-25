@@ -124,6 +124,10 @@ export function Settings({
   }
 
   const recordCount = pending?.habits.reduce((sum, habit) => sum + habit.checks.length, 0) ?? 0;
+  const languageIndex = Math.max(
+    0,
+    locales.findIndex((locale) => locale === i18n.language),
+  );
 
   return (
     <main className="min-h-dvh bg-neutral-950 text-neutral-100">
@@ -157,9 +161,7 @@ export function Settings({
           {pwaInstalled ? (
             <p className="mt-1 text-sm text-neutral-400">{t("install.installed")}</p>
           ) : pwaIsIOS ? (
-            <p className="mt-1 text-sm text-neutral-400">
-              {t("install.iosShare")} <strong>{t("install.iosAdd")}</strong>
-            </p>
+            <p className="mt-1 text-sm text-neutral-400">{t("install.iosHint")}</p>
           ) : pwaCanPrompt ? (
             <>
               <p className="mt-1 text-sm text-neutral-400">{t("install.description")}</p>
@@ -197,6 +199,11 @@ export function Settings({
           </h2>
           <div className="mt-3 border-t border-white/5 pt-3">
             <div className="relative grid grid-cols-2 rounded-full bg-white/5 p-[3px]">
+              <span
+                aria-hidden="true"
+                style={{ transform: `translateX(${languageIndex * 100}%)` }}
+                className="pointer-events-none absolute inset-y-[3px] left-[3px] w-[calc((100%-6px)/2)] rounded-full bg-emerald-400 transition-transform duration-300 ease-out"
+              />
               {locales.map((locale) => {
                 const active = i18n.language === locale;
                 return (
@@ -205,17 +212,10 @@ export function Settings({
                     type="button"
                     onClick={() => setLocale(locale)}
                     aria-pressed={active}
-                    className={`relative rounded-full px-3.5 py-[7px] text-sm font-semibold transition-colors duration-300 ${
+                    className={`relative z-10 rounded-full px-3.5 py-[7px] text-sm font-semibold transition-colors duration-300 ${
                       active ? "text-neutral-950" : "text-neutral-400 hover:text-neutral-200"
                     }`}
                   >
-                    {active && (
-                      <motion.span
-                        layoutId="languageToggle"
-                        transition={{ duration: 0.32, ease: [0.33, 1, 0.68, 1] }}
-                        className="absolute inset-0 rounded-full bg-emerald-400"
-                      />
-                    )}
                     <span className="relative">
                       {t(locale === "es-MX" ? "settings.languageEs" : "settings.languageEn")}
                     </span>

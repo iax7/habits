@@ -96,7 +96,7 @@ test("tells iOS users how to add it to the home screen", () => {
   setUserAgent(IPHONE_UA);
   render(<InstallPrompt />);
 
-  expect(screen.getByText(/Añadir a pantalla de inicio/)).toBeTruthy();
+  expect(screen.getByText(/Agregar a Inicio/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Instalar" })).toBeNull();
 });
 

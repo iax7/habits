@@ -31,14 +31,8 @@ export function InstallPrompt() {
             </svg>
             <div className="flex min-w-0 flex-col">
               <span className="text-sm font-semibold">{t("install.title")}</span>
-              <span className="truncate text-xs text-neutral-400">
-                {isIOS ? (
-                  <>
-                    {t("install.iosShare")} <strong>{t("install.iosAdd")}</strong>
-                  </>
-                ) : (
-                  t("install.subtitle")
-                )}
+              <span className="text-xs text-neutral-400">
+                {isIOS ? t("install.iosHint") : t("install.subtitle")}
               </span>
             </div>
           </div>
