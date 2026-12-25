@@ -13,8 +13,6 @@ function git(command: string): string {
   }
 }
 
-const commitSha = process.env.GIT_COMMIT || git("git rev-parse --short=8 HEAD") || "dev";
-
 const buildInfo = {
   version: JSON.parse(readFileSync("package.json", "utf8")).version,
   commit: process.env.GIT_COMMIT || git("git rev-parse --short HEAD") || "dev",
@@ -28,14 +26,11 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: "autoUpdate",
-      // Versioned filenames so a cache never serves a stale worker or manifest.
-      filename: `sw-${commitSha}.js`,
-      manifestFilename: `manifest-${commitSha}.webmanifest`,
+      // Keep stable sw.js and manifest URLs: a commit-versioned worker URL 404s
+      // after the next release, leaving cached clients unable to fetch an update.
       workbox: {
         importScripts: ["/sw-extra.js"],
-        // sw.js is the legacy cleanup worker; registerSW.js must stay fresh so
-        // an old cached shell discovers the new sw-<commit>.js on each release.
-        globIgnores: ["sw.js", "registerSW.js"],
+        globIgnores: ["sw.js", "sw-extra.js", "registerSW.js", "sw-*.js"],
       },
       includeAssets: ["apple-touch-icon.png"],
       manifest: {
