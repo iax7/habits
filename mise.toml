@@ -5,7 +5,7 @@ node = "26"
 description = "Build the Docker image tagged with the package version"
 run = '''
 docker build \
-  --build-arg GIT_COMMIT=$(git rev-parse --short HEAD 2>/dev/null || echo dev) \
+  --build-arg GIT_COMMIT=$(git rev-parse --short=8 HEAD 2>/dev/null || echo dev) \
   -t habits:$(node -p "require('./package.json').version") \
   -t habits .
 '''
